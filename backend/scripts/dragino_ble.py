@@ -19,7 +19,19 @@ API_URL = "http://localhost:8000/api/telemetry"
 BIN_ID = 128
 SENSOR_ID = 2
 
-READ_INTERVAL = 10  # Seconds
+DEMO_MODE = True #False for original, True for demo mode
+
+WARNING_THRESHOLD = 60
+CRITICAL_THRESHOLD = 80
+
+NORMAL_INTERVAL = 4 * 60 * 60 # 4 HOURS
+WARNING_INTERVAL = 60 * 60    # 1  hours
+CRITICAL_INTERVAL = 10 * 60   # 10 minutes
+
+if DEMO_MODE:
+    NORMAL_INTERVAL = 30        # 30 SEC
+    WARNING_INTERVAL = 15       # 15 seconds
+    CRITICAL_INTERVAL = 5       # 5 seconds
 SEND_TO_API = True
 
 # ---------------------------------
@@ -62,6 +74,23 @@ def extract_distance(message):
 
     return distance
 
+# ---------------------------------
+# ADAPTIVE SENSOR SAMPLING
+# ---------------------------------
+
+def get_read_interval(fill_level):
+
+    if fill_level >= CRITICAL_THRESHOLD:
+        print("CRITICAL MODE ACTIVATED")
+        return CRITICAL_INTERVAL
+
+    elif fill_level >= WARNING_THRESHOLD:
+        print("WARNING MODE ACTIVATED")
+        return WARNING_INTERVAL
+
+    else:
+        print("NORMAL MODE ACTIVATED")
+        return NORMAL_INTERVAL
 
 # ---------------------------------
 # SEND TO FASTAPI
@@ -85,11 +114,16 @@ def send_to_api(distance):
 
         result = response.json()
 
+        fill_level = result.get("landfill")
+
         print("Sent to FastAPI successfully!")
-        print("Landfill fill:", result.get("landfill"), "%")
+        print("Landfill fill:", fill_level, "%")
+
+        return fill_level
 
     except requests.RequestException as error:
         print("FastAPI error:", error)
+        return None
 
 
 # ---------------------------------
@@ -167,6 +201,9 @@ async def main():
         print("Authentication successful!")
 
         # Repeated sensor readings
+        
+        read_interval = NORMAL_INTERVAL
+
         while client.is_connected:
 
             buffer = ""
@@ -192,15 +229,21 @@ async def main():
                     print(f"Sensor 2 distance: {distance} mm")
 
                     if SEND_TO_API:
-                        await asyncio.to_thread(
+                        fill_level = await asyncio.to_thread(
                             send_to_api,
                             distance
                         )
 
+                        if isinstance(fill_level, (int, float)):
+                            if 0 <= fill_level <= 100:
+                                read_interval = get_read_interval(fill_level)
+
             except asyncio.TimeoutError:
                 print("No valid distance received.")
 
-            await asyncio.sleep(READ_INTERVAL)
+            print(f"Next reading in {read_interval} seconds")
+
+            await asyncio.sleep(read_interval)
 
         await client.stop_notify(NOTIFY_UUID)
 
