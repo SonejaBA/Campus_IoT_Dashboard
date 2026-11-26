@@ -11,6 +11,8 @@ const defaultSettings = {
   theme: "dark",
   selectedZone: "all",
   enabledGreeting: false,
+  enabledMarkEmpty: false,
+  enabledWasteStreamFilter: false,
 };
 
 const getSavedSettings = () => {

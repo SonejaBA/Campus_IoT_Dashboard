@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import {
   AlertTriangle,
   MapPin,
@@ -8,7 +8,12 @@ import {
   Trash2,
   Wrench,
   X,
+  Eye,
+  SquareSigma,
+  Upload,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { authFetch } from "../services/supabaseClient";
 
 function getBinStatus(fillLevel) {
   const fill = Number(fillLevel ?? 0);
@@ -36,72 +41,113 @@ function getBinStatus(fillLevel) {
 function Maintenance({ bins = [] }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [zoneFilter, setZoneFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingBin, setEditingBin] = useState(null);
   const [maintenanceStatus, setMaintenanceStatus] = useState({});
+  const [deactivationOverrides, setDeactivationOverrides] = useState({});
   const [newBin, setNewBin] = useState({
-  id: "",
-  location: "",
-  lat: "",
-  long: "",
-  zone: "",
-});
-useEffect(() => {
-  let ignore = false;
+    id: "",
+    location: "",
+    lat: "",
+    long: "",
+    zone: "",
+  });
 
-  const loadMaintenanceStatus = async () => {
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/maintenance`
-      );
-      if (!response.ok) {
-        throw new Error("Failed to load maintenance status.");
-      }
+  const fileInputRef = useRef(null);
 
-      const data = await response.json();
-      if (!ignore) {
-        setMaintenanceStatus(data);
-      }
-     } catch (error) {
-       console.error("Error loading maintenance status:", error);
+  const handleFileUpload = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
 
-      if (!ignore) {
-        setMaintenanceStatus({});
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const text = e.target.result;
+      // Split by newlines, skip the header row, and filter out empty rows
+      const rows = text.split("\n").slice(1).filter(row => row.trim());
+      
+      const binsToImport = rows.map(row => {
+        const [id, location, lat, long, zone] = row.split(",");
+        return {
+          id: Number(id),
+          location: location?.trim() || "Unassigned",
+          lat: Number(lat),
+          long: Number(long),
+          zone: zone?.trim() || null
+        };
+      });
+
+      try {
+        const response = await authFetch(`${import.meta.env.VITE_API_URL}/api/bins/batch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(binsToImport),
+        });
+
+        if (!response.ok) throw new Error("Import failed");
+        
+        alert(`Successfully imported ${binsToImport.length} bins!`);
+        window.location.reload(); 
+      } catch (error) {
+        console.error(error);
+        alert("Failed to import bins. Check CSV format.");
       }
-    }
+    };
+    
+    reader.readAsText(file);
+    event.target.value = null; // Reset input
   };
 
-  loadMaintenanceStatus();
+  const navigate = useNavigate();
+  useEffect(() => {
+    let ignore = false;
 
-  return () => {
-    ignore = true;
-  };
-}, []);
+    const loadMaintenanceStatus = async () => {
+      try {
+        const response = await authFetch(
+          `${import.meta.env.VITE_API_URL}/api/maintenance`,
+        );
+        if (!response.ok) {
+          throw new Error("Failed to load maintenance status.");
+        }
+
+        const data = await response.json();
+        if (!ignore) {
+          setMaintenanceStatus(data);
+        }
+      } catch (error) {
+        console.error("Error loading maintenance status:", error);
+
+        if (!ignore) {
+          setMaintenanceStatus({});
+        }
+      }
+    };
+
+    loadMaintenanceStatus();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const handleNewBinChange = (event) => {
-  const { name, value } = event.target;
+    const { name, value } = event.target;
 
-  setNewBin((prev) => ({
-    ...prev,
-    [name]: value,
-  }));
-};
-const handleAddBin = async () => {
-  if (
-    !newBin.id ||
-    !newBin.location.trim() ||
-    !newBin.lat ||
-    !newBin.long
-  ) {
-    alert("Please complete all required fields.");
-    return;
-  }
+    setNewBin((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+  const handleAddBin = async () => {
+    if (!newBin.id || !newBin.location.trim() || !newBin.lat || !newBin.long) {
+      alert("Please complete all required fields.");
+      return;
+    }
 
-  try {
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/bins`,
-      {
+    try {
+      const response = await authFetch(`${import.meta.env.VITE_API_URL}/api/bins`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -113,139 +159,207 @@ const handleAddBin = async () => {
           location: newBin.location.trim(),
           zone: newBin.zone || null,
         }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Failed to add bin.");
       }
-    );
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || "Failed to add bin.");
+      setNewBin({
+        id: "",
+        location: "",
+        lat: "",
+        long: "",
+        zone: "",
+      });
+
+      setShowAddModal(false);
+      alert("Bin added successfully.");
+    } catch (error) {
+      console.error("Error adding bin:", error);
+      alert(error.message || "Failed to add bin.");
     }
+  };
 
-    setNewBin({
-      id: "",
-      location: "",
-      lat: "",
-      long: "",
-      zone: "",
+  const handleEditBin = (bin) => {
+    setEditingBin({
+      id: bin.id,
+      location: bin.location ?? "",
+      lat: bin.lat ?? "",
+      long: bin.long ?? "",
+      zone: bin.zone ?? "",
     });
 
-    setShowAddModal(false);
-    alert("Bin added successfully.");
-  } catch (error) {
-    console.error("Error adding bin:", error);
-    alert(error.message || "Failed to add bin.");
+    setShowEditModal(true);
+  };
+
+  const handleEditBinChange = (event) => {
+    const { name, value } = event.target;
+
+    setEditingBin((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleSaveEdit = async () => {
+    if (
+      !editingBin ||
+      !editingBin.location.trim() ||
+      !editingBin.lat ||
+      !editingBin.long
+    ) {
+      alert("Please complete all required fields.");
+      return;
+    }
+
+    try {
+      const response = await authFetch(
+        `${import.meta.env.VITE_API_URL}/api/bins/${editingBin.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            lat: Number(editingBin.lat),
+            long: Number(editingBin.long),
+            location: editingBin.location.trim(),
+            zone: editingBin.zone || null,
+          }),
+        },
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Failed to update bin.");
+      }
+
+      setShowEditModal(false);
+      setEditingBin(null);
+    } catch (error) {
+      console.error("Error updating bin:", error);
+      alert(error.message || "Failed to update bin.");
+    }
+  };
+
+const handleToggleDeactivation = async (bin) => {
+  const currentState =
+    Object.prototype.hasOwnProperty.call(deactivationOverrides, bin.id)
+      ? deactivationOverrides[bin.id]
+      : bin.is_deactivated === true;
+
+  const nextState = !currentState;
+
+  if (nextState) {
+    const confirmed = window.confirm(
+      `Are you sure you want to deactivate Bin ${bin.id}?`
+    );
+
+    if (!confirmed) {
+      return;
+    }
   }
-};
 
-
-const handleEditBin = (bin) => {
-  setEditingBin({
-    id: bin.id,
-    location: bin.location ?? "",
-    lat: bin.lat ?? "",
-    long: bin.long ?? "",
-    zone: bin.zone ?? "",
-  });
-
-  setShowEditModal(true);
-};
-
-const handleEditBinChange = (event) => {
-  const { name, value } = event.target;
-
-  setEditingBin((prev) => ({
+  // Update the button immediately.
+  setDeactivationOverrides((prev) => ({
     ...prev,
-    [name]: value,
+    [bin.id]: nextState,
   }));
-};
-
-const handleSaveEdit = async () => {
-  if (
-    !editingBin ||
-    !editingBin.location.trim() ||
-    !editingBin.lat ||
-    !editingBin.long
-  ) {
-    alert("Please complete all required fields.");
-    return;
-  }
 
   try {
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/bins/${editingBin.id}`,
+    const response = await authFetch(
+      `${import.meta.env.VITE_API_URL}/api/bins/${bin.id}/deactivation`,
       {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          lat: Number(editingBin.lat),
-          long: Number(editingBin.long),
-          location: editingBin.location.trim(),
-          zone: editingBin.zone || null,
+          is_deactivated: nextState,
         }),
       }
     );
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.detail || "Failed to update bin.");
+      throw new Error(
+        error.detail || "Failed to update bin deactivation status."
+      );
     }
 
-    setShowEditModal(false);
-    setEditingBin(null);
+    const updatedBin = await response.json();
+
+    setDeactivationOverrides((prev) => ({
+      ...prev,
+      [bin.id]: updatedBin.is_deactivated === true,
+    }));
   } catch (error) {
-    console.error("Error updating bin:", error);
-    alert(error.message || "Failed to update bin.");
+    console.error("Error updating bin deactivation:", error);
+
+    // Restore the previous state if the request failed.
+    setDeactivationOverrides((prev) => ({
+      ...prev,
+      [bin.id]: currentState,
+    }));
+
+    alert(
+      error.message || "Failed to update bin deactivation status."
+    );
   }
 };
 
 
-const handleRemoveBin = async (binId) => {
-  const confirmed = window.confirm(
-    `Are you sure you want to remove Bin ${binId}?`
-  );
-
-  if (!confirmed) {
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      `${import.meta.env.VITE_API_URL}/api/bins/${binId}`,
-      {
-        method: "DELETE",
-      }
+  const handleRemoveBin = async (binId) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to remove Bin ${binId}?`,
     );
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.detail || "Failed to remove bin.");
+    if (!confirmed) {
+      return;
     }
 
-    alert(`Bin ${binId} was removed successfully.`);
-    window.location.reload();
-  } catch (error) {
-    console.error("Error removing bin:", error);
-    alert(error.message || "Failed to remove bin.");
+    try {
+      const response = await authFetch(
+        `${import.meta.env.VITE_API_URL}/api/bins/${binId}`,
+        {
+          method: "DELETE",
+        },
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Failed to remove bin.");
+      }
+
+      alert(`Bin ${binId} was removed successfully.`);
+      window.location.reload();
+    } catch (error) {
+      console.error("Error removing bin:", error);
+      alert(error.message || "Failed to remove bin.");
+    }
+  };
+
+  const handleViewClick = (binId) => {
+    navigate(`/?binId=${binId}`);
+  };
+
+  const handleViewAnalytics = (binId) =>{
+    navigate(`/analytics/?binId=${binId}`)
   }
-};
-
-
-
 
   const criticalCount = bins.filter(
-    (bin) => Number(bin.fill_level ?? 0) >= 80
+    (bin) => Number(bin.fill_level ?? 0) >= 80,
   ).length;
 
   const warningCount = bins.filter(
     (bin) =>
-      Number(bin.fill_level ?? 0) >= 50 &&
-      Number(bin.fill_level ?? 0) < 80
+      Number(bin.fill_level ?? 0) >= 50 && Number(bin.fill_level ?? 0) < 80,
   ).length;
 
   const assignedCount = bins.filter(
-    (bin) => bin.zone === "Zone A" || bin.zone === "Zone B"
+    (bin) => bin.zone === "Zone A" || bin.zone === "Zone B",
   ).length;
 
   const filteredBins = useMemo(() => {
@@ -255,14 +369,26 @@ const handleRemoveBin = async (binId) => {
       const matchesSearch =
         search === "" ||
         String(bin.id).toLowerCase().includes(search) ||
-        String(bin.location ?? "").toLowerCase().includes(search);
+        String(bin.location ?? "")
+          .toLowerCase()
+          .includes(search);
 
       const matchesZone =
         zoneFilter === "all" || (bin.zone ?? "Unassigned") === zoneFilter;
 
-      return matchesSearch && matchesZone;
+      const isDeactivated =
+        Object.prototype.hasOwnProperty.call(deactivationOverrides, bin.id)
+        ? deactivationOverrides[bin.id]
+        : bin.is_deactivated === true;
+
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "active" && !isDeactivated) ||
+        (statusFilter === "deactivated" && isDeactivated);
+
+      return matchesSearch && matchesZone && matchesStatus;
     });
-  }, [bins, searchTerm, zoneFilter]);
+  }, [bins, searchTerm, zoneFilter, statusFilter, deactivationOverrides]);
 
   return (
     <main className="min-h-full flex-1 overflow-auto px-5 py-8 text-[var(--text-primary)] sm:px-8 lg:px-10">
@@ -282,8 +408,16 @@ const handleRemoveBin = async (binId) => {
               Manage campus bins, locations, zones, and maintenance activity.
             </p>
           </div>
-
-          <button
+          <div className="flex items-center justify-between gap-2">
+            <input
+              type="file"
+              accept=".csv"
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+            
+            <button
             type="button"
             onClick={() => setShowAddModal(true)}
             className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--control-border)] backdrop-blur-[var(--backdrop-blur)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
@@ -291,6 +425,16 @@ const handleRemoveBin = async (binId) => {
             <Plus size={17} />
             Add bin
           </button>
+            <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--control-border)] backdrop-blur-[var(--backdrop-blur)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+          >
+            <Upload size={17} />
+            Import CSV
+          </button>
+          </div>
+          
         </header>
 
         {/* Summary cards */}
@@ -385,13 +529,23 @@ const handleRemoveBin = async (binId) => {
                 <option value="B">Zone B</option>
                 <option value="Unassigned">Unassigned</option>
               </select>
+                 {/* Status filter */}
+                 <select
+                   value={statusFilter}
+                   onChange={(event) => setStatusFilter(event.target.value)}
+                   className="rounded-lg border border-[color:var(--control-border)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--dropdown-text))] outline-none"
+                 >
+                   <option value="all">All bins</option>
+                   <option value="active">Active</option>
+                   <option value="deactivated">Deactivated</option>
+                 </select>
             </div>
           </div>
 
           {/* Table */}
           <div className="mt-6 overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
-             <thead>
+              <thead>
                 <tr className="border-b border-[color:var(--border-subtle)] text-[var(--text-secondary)]">
                   <th className="px-4 py-3 font-medium">Bin</th>
                   <th className="px-4 py-3 font-medium">Location</th>
@@ -400,65 +554,76 @@ const handleRemoveBin = async (binId) => {
                   <th className="px-4 py-3 font-medium">Battery</th>
                   <th className="px-4 py-3 font-medium">Sensors</th>
                   <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">
-                    Actions
-                 </th>
+                  <th className="px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
 
               <tbody>
                 {filteredBins.map((bin) => {
                   const status = getBinStatus(bin.fill_level);
-
+                  const isDeactivated =
+                    Object.prototype.hasOwnProperty.call(deactivationOverrides, bin.id)
+                      ? deactivationOverrides[bin.id]
+                      : bin.is_deactivated === true;
                   return (
                     <tr
                       key={bin.id}
                       className="border-b border-[color:var(--border-subtle)] transition hover:bg-[var(--bg-hover)]"
                     >
                       <td className="px-4 py-4 font-semibold">
-                        BIN-{String(bin.id).padStart(3, "0")}
-                      </td>
+                        <div className="flex flex-col gap-1">
+                          <span>BIN-{String(bin.id).padStart(3, "0")}</span>
+
+                          {isDeactivated && (
+                          <span className="w-fit rounded-md bg-gray-200 px-2 py-1 text-xs font-medium text-gray-700">
+                            Deactivated
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+
 
                       <td className="px-4 py-4 text-[var(--text-secondary)]">
                         {bin.location || "Unassigned"}
                       </td>
 
-                      <td className="px-4 py-4">
-                        {bin.zone || "Unassigned"}
-                      </td>
+                      <td className="px-4 py-4">{bin.zone || "Unassigned"}</td>
 
                       <td className="px-4 py-4 font-medium">
                         {bin.fill_level ?? 0}%
                       </td>
 
-                      <td className="px-4 py-4">
-                        {bin.battery_level ?? 0}%
-                      </td>
+                      <td className="px-4 py-4">{bin.battery_level ?? 0}%</td>
 
                       <td className="px-4 py-4">
                         <div className="flex flex-wrap gap-2">
                           {["compost", "recycle", "landfill"].map((sensor) => {
                             const needsMaintenance =
-                             maintenanceStatus[bin.id]?.sensors?.[sensor] === true;
+                              maintenanceStatus[bin.id]?.sensors?.[sensor] ===
+                              true;
 
-                      return (
-                        <span
-                         key={sensor}
-                         className={`rounded-md px-2 py-1 text-xs font-medium ${
-                           needsMaintenance
-                             ? "bg-red-100 text-red-700"
-                             : "bg-green-100 text-green-700"
-                         }`}
-                       >
-                        {sensor.charAt(0).toUpperCase() + sensor.slice(1)}
-                        {needsMaintenance ? " ⚠️" : " ✓"}
-                      </span>
-                    );
-                  })}
-                </div>
-               </td>
+                            return (
+                              <span
+                                key={sensor}
+                                className={`rounded-md px-2 py-1 text-xs font-medium ${
+                                  needsMaintenance
+                                    ? "bg-red-100 text-red-700"
+                                    : "bg-green-100 text-green-700"
+                                }`}
+                              >
+                                {sensor.charAt(0).toUpperCase() +
+                                  sensor.slice(1)}
+                                {needsMaintenance ? " ⚠️" : " ✓"}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </td>
 
-                      <td className={`px-4 py-4 font-semibold ${status.className}`}>
+                      <td
+                        className={`px-4 py-4 font-semibold ${status.className}`}
+                      >
                         {status.label}
                       </td>
 
@@ -472,6 +637,37 @@ const handleRemoveBin = async (binId) => {
                           >
                             <Pencil size={16} />
                           </button>
+
+                          <button
+                            type="button"
+                            title="View bin on map"
+                            onClick={() => handleViewClick(bin.id)}
+                            className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] p-2 text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+                          >
+                            <Eye size={16} />
+                          </button>
+
+                          <button
+                            type="button"
+                            title="View bin on analytics"
+                            onClick={() => handleViewAnalytics(bin.id)}
+                            className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] p-2 text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+                          >
+                            <SquareSigma size={16} />
+                          </button>
+                             <button
+                               type="button"
+                               title={isDeactivated ? "Reactivate bin" : "Deactivate bin"}
+                               onClick={() => handleToggleDeactivation(bin)}
+                               className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                                 isDeactivated
+                                   ? "border-green-300 bg-green-50 text-green-700 hover:bg-green-100"
+                                   : "border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100"
+                               }`}
+                             >
+                               {isDeactivated ? "Reactivate" : "Deactivate"}
+                             </button>
+
 
                           <button
                             type="button"
@@ -539,11 +735,11 @@ const handleRemoveBin = async (binId) => {
                   </label>
 
                   <input
-                  type="number"
-                  name="id"
-                  value={newBin.id}
-                  onChange={handleNewBinChange}
-                  placeholder="Example: 204"
+                    type="number"
+                    name="id"
+                    value={newBin.id}
+                    onChange={handleNewBinChange}
+                    placeholder="Example: 204"
                     className="w-full rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-3 py-2.5 text-sm text-[var(--control-text)] outline-none"
                   />
                 </div>
@@ -605,7 +801,7 @@ const handleRemoveBin = async (binId) => {
                   <select
                     name="zone"
                     value={newBin.zone}
-                     onChange={handleNewBinChange}
+                    onChange={handleNewBinChange}
                     className="w-full rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-3 py-2.5 text-sm text-[var(--control-text)] outline-none"
                   >
                     <option value="">Unassigned</option>
@@ -635,7 +831,7 @@ const handleRemoveBin = async (binId) => {
             </div>
           </div>
         )}
-                {showEditModal && editingBin && (
+        {showEditModal && editingBin && (
           <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
             <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-card-strong)] [border:var(--border-card)] p-6 shadow-[var(--shadow-card)]">
               <div className="mb-6 flex items-center justify-between">
@@ -721,8 +917,8 @@ const handleRemoveBin = async (binId) => {
                     className="w-full rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-3 py-2.5 text-sm text-[var(--control-text)] outline-none"
                   >
                     <option value="">Unassigned</option>
-                    <option value="Zone A">Zone A</option>
-                    <option value="Zone B">Zone B</option>
+                    <option value="A">Zone A</option>
+                    <option value="B">Zone B</option>
                   </select>
                 </div>
               </div>
