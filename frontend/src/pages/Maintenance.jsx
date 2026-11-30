@@ -534,7 +534,7 @@ const handleToggleDeactivation = async (bin) => {
               </p>
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-col gap-3 lg:flex-row">
               {/* Search */}
               <div className="relative">
                 <Search
