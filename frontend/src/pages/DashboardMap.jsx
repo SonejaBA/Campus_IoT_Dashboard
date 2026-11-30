@@ -159,7 +159,9 @@ function DashboardMap({ bins }) {
   const mapRef = useRef(null);
   const { isAdmin } = useAuth();
 
-  const activeStream = settings.enabledWasteStreamFilter ? wasteStream : "highest";
+  const activeStream = settings.enabledWasteStreamFilter
+    ? wasteStream
+    : "highest";
 
   // Function to reset a bin from the map view
   const handleResetFromMap = async (binId) => {
@@ -170,10 +172,13 @@ function DashboardMap({ bins }) {
       const backendUrl =
         import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-      const response = await authFetch(`${backendUrl}/api/bins/${binId}/reset`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
+      const response = await authFetch(
+        `${backendUrl}/api/bins/${binId}/reset`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        },
+      );
 
       if (!response.ok) {
         const errData = await response.json();
@@ -189,12 +194,12 @@ function DashboardMap({ bins }) {
   };
 
   const zoneFilteredBins = (bins ?? []).filter((bin) => {
-  if (bin.is_deactivated === true) return false;
+    if (bin.is_deactivated === true) return false;
 
-  if (!settings.selectedZone || settings.selectedZone === "all") return true;
+    if (!settings.selectedZone || settings.selectedZone === "all") return true;
 
-  return bin.zone === settings.selectedZone;
-});
+    return bin.zone === settings.selectedZone;
+  });
 
   // The color filter applies to whichever waste stream is selected.
   const filteredBins = zoneFilteredBins.filter((bin) => {
@@ -252,23 +257,27 @@ function DashboardMap({ bins }) {
             icon={createBinIcon(getStreamFill(bin, activeStream))}
           >
             <Popup className="dark-popup">
-              <div className="flex items-center justify-between mb-2 mt-2">
+              <div className="flex items-center justify-between mt-2">
                 <span className="font-bold text-xl">
                   BIN-{String(bin["id"]).padStart(3, "0")}
                 </span>
               </div>
-              <div className="flex flex-row w-95 items-center justify-end gap-4">
+              <span className="text-xs text-gray-400">
+                {bin.location}
+              </span>
+              <div className="mt-2 flex flex-row w-95 items-center justify-end gap-4">
                 <div className="h-50 w-70 flex flex-col">
                   <CurrentCapacityChart bin={bin} isPopup={true} />
                 </div>
                 {/* Calculate and display the predicted time until full */}
                 <FillLevelPredictor binId={bin.id} />
               </div>
+              
               <div className="flex flex-row items-center justify-between w-95">
                 <span className="text-xs text-gray-400">
                   Last ping: {getRelativeTime(bin.time)}
                 </span>
-                {isAdmin && settings.enabledMarkEmpty &&
+                {isAdmin && settings.enabledMarkEmpty && (
                   <div className="pt-2 flex justify-start">
                     <button
                       type="button"
@@ -291,7 +300,7 @@ function DashboardMap({ bins }) {
                       Mark Emptied
                     </button>
                   </div>
-                }
+                )}
               </div>
             </Popup>
           </Marker>
