@@ -644,22 +644,22 @@ const handleToggleDeactivation = async (bin) => {
                               maintenanceStatus[bin.id]?.sensors?.[sensor] === true;
 
                             let sensorLabel = "Loading";
-                            let sensorClass = "bg-gray-100 text-gray-700";
-                            let sensorIcon = "…";
+                            let sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-secondary)] [border:var(--border-card)]";
+                            let sensorIcon = "";
 
                             if (maintenanceError) {
                               sensorLabel = "Error";
-                              sensorClass = "bg-orange-100 text-orange-700";
-                              sensorIcon = "⚠️";
+                              sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-warning)] [border:var(--border-warning)]";
+                              sensorIcon = "";
                             } else if (!maintenanceLoading) {
                               if (needsMaintenance) {
-                                sensorLabel = "Critical";
-                                sensorClass = "bg-red-100 text-red-700";
-                                sensorIcon = "⚠️";
+                                sensorLabel = "Warning";
+                                sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-bad)] [border:var(--border-bad)]";
+                                sensorIcon = "";
                               } else {
                                 sensorLabel = "OK";
-                                sensorClass = "bg-green-100 text-green-700";
-                                sensorIcon = "✓";
+                                sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-good)] [border:var(--border-good)]";
+                                sensorIcon = "";
                               }
                             }
 
