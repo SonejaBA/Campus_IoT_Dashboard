@@ -127,7 +127,7 @@ function Analytics({ bins }) {
           />
         </div>
 
-        <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        <div className="mt-4 mb-2 grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
           {/* Historical Bin Data */}
           <div>
             <h2 className="font-semibold text-lg mb-2 ml-1">
