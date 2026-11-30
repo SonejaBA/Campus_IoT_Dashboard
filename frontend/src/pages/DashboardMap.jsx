@@ -159,7 +159,9 @@ function DashboardMap({ bins }) {
   const mapRef = useRef(null);
   const { isAdmin } = useAuth();
 
-  const activeStream = settings.enabledWasteStreamFilter ? wasteStream : "highest";
+  const activeStream = settings.enabledWasteStreamFilter
+    ? wasteStream
+    : "highest";
 
   // Function to reset a bin from the map view
   const handleResetFromMap = async (binId) => {
@@ -170,10 +172,13 @@ function DashboardMap({ bins }) {
       const backendUrl =
         import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-      const response = await authFetch(`${backendUrl}/api/bins/${binId}/reset`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
+      const response = await authFetch(
+        `${backendUrl}/api/bins/${binId}/reset`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        },
+      );
 
       if (!response.ok) {
         const errData = await response.json();
@@ -189,12 +194,20 @@ function DashboardMap({ bins }) {
   };
 
   const zoneFilteredBins = (bins ?? []).filter((bin) => {
-  if (bin.is_deactivated === true) return false;
+    if (bin.is_deactivated === true) return false;
+    if (
+      bin.lat == null ||
+      bin.long == null ||
+      Number.isNaN(Number(bin.lat)) ||
+      Number.isNaN(Number(bin.long))
+    ) {
+      return false;
+    }
 
-  if (!settings.selectedZone || settings.selectedZone === "all") return true;
+    if (!settings.selectedZone || settings.selectedZone === "all") return true;
 
-  return bin.zone === settings.selectedZone;
-});
+    return bin.zone === settings.selectedZone;
+  });
 
   // The color filter applies to whichever waste stream is selected.
   const filteredBins = zoneFilteredBins.filter((bin) => {
@@ -268,7 +281,7 @@ function DashboardMap({ bins }) {
                 <span className="text-xs text-gray-400">
                   Last ping: {getRelativeTime(bin.time)}
                 </span>
-                {isAdmin && settings.enabledMarkEmpty &&
+                {isAdmin && settings.enabledMarkEmpty && (
                   <div className="pt-2 flex justify-start">
                     <button
                       type="button"
@@ -291,7 +304,7 @@ function DashboardMap({ bins }) {
                       Mark Emptied
                     </button>
                   </div>
-                }
+                )}
               </div>
             </Popup>
           </Marker>
