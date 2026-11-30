@@ -17,6 +17,7 @@ const defaultSettings = {
   enabledGreeting: false,
   enabledMarkEmpty: false,
   enabledWasteStreamFilter: false,
+  enabledLocationSearch: true,
 };
 
 const getSavedSettings = () => {
