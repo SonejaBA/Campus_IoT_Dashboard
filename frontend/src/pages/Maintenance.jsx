@@ -534,7 +534,7 @@ const handleToggleDeactivation = async (bin) => {
               </p>
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-col gap-3 lg:flex-row">
               {/* Search */}
               <div className="relative">
                 <Search
@@ -644,22 +644,22 @@ const handleToggleDeactivation = async (bin) => {
                               maintenanceStatus[bin.id]?.sensors?.[sensor] === true;
 
                             let sensorLabel = "Loading";
-                            let sensorClass = "bg-gray-100 text-gray-700";
-                            let sensorIcon = "…";
+                            let sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-secondary)] [border:var(--border-card)]";
+                            let sensorIcon = "";
 
                             if (maintenanceError) {
                               sensorLabel = "Error";
-                              sensorClass = "bg-orange-100 text-orange-700";
-                              sensorIcon = "⚠️";
+                              sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-warning)] [border:var(--border-warning)]";
+                              sensorIcon = "";
                             } else if (!maintenanceLoading) {
                               if (needsMaintenance) {
-                                sensorLabel = "Critical";
-                                sensorClass = "bg-red-100 text-red-700";
-                                sensorIcon = "⚠️";
+                                sensorLabel = "Warning";
+                                sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-bad)] [border:var(--border-bad)]";
+                                sensorIcon = "";
                               } else {
                                 sensorLabel = "OK";
-                                sensorClass = "bg-green-100 text-green-700";
-                                sensorIcon = "✓";
+                                sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-good)] [border:var(--border-good)]";
+                                sensorIcon = "";
                               }
                             }
 
@@ -716,8 +716,8 @@ const handleToggleDeactivation = async (bin) => {
                                onClick={() => handleToggleDeactivation(bin)}
                                className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
                                  isDeactivated
-                                   ? "border-green-300 bg-green-50 text-green-700 hover:bg-green-100"
-                                   : "border-orange-300 bg-orange-50 text-orange-700 hover:bg-orange-100"
+                                   ? "bg-[var(--bg-card)] text-[var(--text-good)] [border:var(--border-good)] hover:bg-[var(--bg-card-strong)/90]"
+                                   : "bg-[var(--bg-card)] text-[var(--text-bad)] [border:var(--border-bad)] hover:bg-[var(--bg-card-strong)/90]"
                                }`}
                              >
                                {isDeactivated ? "Reactivate" : "Deactivate"}
