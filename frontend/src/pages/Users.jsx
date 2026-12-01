@@ -1,12 +1,11 @@
 import { useState, useEffect } from "react";
-import { supabase } from "../services/supabaseClient";
+import { supabase, authFetch } from "../services/supabaseClient";
 import { toast } from "sonner";
 import { Plus, X } from "lucide-react";
 import UserSearchBar from "../components/UserSearchBar";
 import PendingRequests from "../components/PendingRequests";
 import UsersTable from "../components/UsersTable";
 import { useAuth } from "../components/context/AuthContext";
-import { authFetch } from "../services/supabaseClient";
 
 function Users() {
   const { user: currentUser } = useAuth();
@@ -117,11 +116,12 @@ function Users() {
       !newUser.password.trim() ||
       !newUser.role
     ) {
-      alert("Please complete all required fields.");
+      toast.error("Please complete all required fields.");
       return;
     }
 
     try {
+      setAddUserLoading(true);
       // 2. Fire the POST request to your backend
       const response = await authFetch(
         `${import.meta.env.VITE_API_URL}/api/users`,
@@ -159,6 +159,8 @@ function Users() {
     } catch (error) {
       console.error("Error creating user:", error);
       toast.error(error.message || "Failed to create user.");
+    } finally {
+      setAddUserLoading(false);
     }
   };
 
@@ -276,7 +278,8 @@ function Users() {
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="rounded-lg p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                disabled={addUserLoading}
+                className="rounded-lg p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
                 title="Close"
               >
                 <X size={18} />
@@ -347,18 +350,20 @@ function Users() {
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
+                disabled={addUserLoading}
                 onClick={() => setShowAddModal(false)}
-                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
 
               <button
                 type="button"
+                disabled={addUserLoading}
                 onClick={handleSaveUser}
-                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Add user
+                {addUserLoading ? "Adding..." : "Add user"}
               </button>
             </div>
           </div>

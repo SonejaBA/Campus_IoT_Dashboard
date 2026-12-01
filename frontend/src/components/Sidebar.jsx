@@ -66,8 +66,7 @@ function Sidebar() {
           onClick={() => setIsOpen(!isOpen)}
           title="Close sidebar"
           aria-label="Collapse Sidebar"
-          className={`${isOpen ? "block" : "hidden"} 
-                        flex
+          className={`${isOpen ? "flex" : "hidden"} 
                         items-center
                         justify-center
                         w-10 
