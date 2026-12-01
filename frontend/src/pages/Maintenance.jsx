@@ -370,7 +370,7 @@ function Maintenance({ bins = [] }) {
   };
 
   const handleViewAnalytics = (binId) => {
-    navigate(`/analytics/?binId=${binId}`);
+    navigate(`/analytics?binId=${binId}`);
   };
 
   const zoneACount = bins.filter((bin) => bin.zone === "A").length;
@@ -738,8 +738,8 @@ function Maintenance({ bins = [] }) {
                             onClick={() => handleToggleDeactivation(bin)}
                             className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
                               isDeactivated
-                                ? "bg-[var(--bg-card)] text-[var(--text-good)] [border:var(--border-good)] hover:bg-[var(--bg-card-strong)/90]"
-                                : "bg-[var(--bg-card)] text-[var(--text-bad)] [border:var(--border-bad)] hover:bg-[var(--bg-card-strong)/90]"
+                                ? "bg-[var(--bg-card)] text-[var(--text-good)] [border:var(--border-good)] hover:bg-[var(--bg-card-strong)]/90"
+                                : "bg-[var(--bg-card)] text-[var(--text-bad)] [border:var(--border-bad)] hover:bg-[var(--bg-card-strong)]/90"
                             }`}
                           >
                             {isDeactivated ? "Reactivate" : "Deactivate"}

@@ -30,11 +30,13 @@ default_origins = [
     "http://localhost:4173",
 ]
 
-origins = [
-    origin.strip()
-    for origin in os.getenv("ALLOWED_ORIGINS", default_origins).split(",")
-    if origin.strip()
-]
+env_origins = os.getenv("ALLOWED_ORIGINS")
+
+origins = (
+    [origin.strip() for origin in env_origins.split(",") if origin.strip()]
+    if env_origins
+    else default_origins
+)
 
 #allows frontend to connect to server
 app.add_middleware(

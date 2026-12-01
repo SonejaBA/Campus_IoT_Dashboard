@@ -34,7 +34,7 @@ function Sidebar() {
         flex-col
         h-full
         bg-[var(--bg-sidebar)]
-        text[var(--text-primary)]
+        text-[var(--text-primary)]
         p-4
         gap-4
         ${isOpen ? "w-60" : "w-20"}
@@ -65,6 +65,7 @@ function Sidebar() {
         <button
           onClick={() => setIsOpen(!isOpen)}
           title="Close sidebar"
+          aria-label="Collapse Sidebar"
           className={`${isOpen ? "block" : "hidden"} 
                         flex
                         items-center
@@ -73,7 +74,6 @@ function Sidebar() {
                         h-10 
                         cursor-pointer
                         text-[var(--text-primary)] 
-                        aria-label="Collapse Sidebar" 
                         rounded-full 
                         hover:bg-white/10
                         `}

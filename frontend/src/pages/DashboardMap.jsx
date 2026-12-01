@@ -212,8 +212,6 @@ function DashboardMap({ bins }) {
       return false;
     }
 
-    if (!settings.selectedZone || settings.selectedZone === "all") return true;
-
     if (activeSearch) {
       const paddedId = `bin-${String(bin.id).padStart(3, "0")}`;
       const matchesSearch =
@@ -226,8 +224,6 @@ function DashboardMap({ bins }) {
 
       if (!matchesSearch) return false;
     }
-
-    if (bin.is_deactivated === true) return false;
 
     if (!settings.selectedZone || settings.selectedZone === "all") return true;
 
