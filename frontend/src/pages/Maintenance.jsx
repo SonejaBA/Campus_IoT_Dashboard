@@ -370,7 +370,7 @@ function Maintenance({ bins = [] }) {
   };
 
   const handleViewAnalytics = (binId) => {
-    navigate(`/analytics/?binId=${binId}`);
+    navigate(`/analytics?binId=${binId}`);
   };
 
   const zoneACount = bins.filter((bin) => bin.zone === "A").length;
