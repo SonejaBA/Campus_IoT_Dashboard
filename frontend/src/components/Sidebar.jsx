@@ -65,6 +65,7 @@ function Sidebar() {
         <button
           onClick={() => setIsOpen(!isOpen)}
           title="Close sidebar"
+          aria-label="Collapse Sidebar"
           className={`${isOpen ? "block" : "hidden"} 
                         flex
                         items-center
@@ -73,7 +74,6 @@ function Sidebar() {
                         h-10 
                         cursor-pointer
                         text-[var(--text-primary)] 
-                        aria-label="Collapse Sidebar" 
                         rounded-full 
                         hover:bg-white/10
                         `}
