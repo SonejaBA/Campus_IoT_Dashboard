@@ -202,6 +202,18 @@ function DashboardMap({ bins }) {
   };
 
   const zoneFilteredBins = (bins ?? []).filter((bin) => {
+    if (bin.is_deactivated === true) return false;
+    if (
+      bin.lat == null ||
+      bin.long == null ||
+      Number.isNaN(Number(bin.lat)) ||
+      Number.isNaN(Number(bin.long))
+    ) {
+      return false;
+    }
+
+    if (!settings.selectedZone || settings.selectedZone === "all") return true;
+
     if (activeSearch) {
       const paddedId = `bin-${String(bin.id).padStart(3, "0")}`;
       const matchesSearch =
