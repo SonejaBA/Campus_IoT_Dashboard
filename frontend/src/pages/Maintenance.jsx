@@ -7,7 +7,6 @@ import {
   PowerOff,
   Search,
   Trash2,
-  Wrench,
   X,
   Eye,
   SquareSigma,
@@ -373,19 +372,6 @@ function Maintenance({ bins = [] }) {
   const handleViewAnalytics = (binId) => {
     navigate(`/analytics/?binId=${binId}`);
   };
-
-  const criticalCount = bins.filter(
-    (bin) => Number(bin.fill_level ?? 0) >= 80,
-  ).length;
-
-  const warningCount = bins.filter(
-    (bin) =>
-      Number(bin.fill_level ?? 0) >= 50 && Number(bin.fill_level ?? 0) < 80,
-  ).length;
-
-  const assignedCount = bins.filter(
-    (bin) => bin.zone === "Zone A" || bin.zone === "Zone B",
-  ).length;
 
   const zoneACount = bins.filter((bin) => bin.zone === "A").length;
   const zoneBCount = bins.filter((bin) => bin.zone === "B").length;
