@@ -34,7 +34,7 @@ function Sidebar() {
         flex-col
         h-full
         bg-[var(--bg-sidebar)]
-        text[var(--text-primary)]
+        text-[var(--text-primary)]
         p-4
         gap-4
         ${isOpen ? "w-60" : "w-20"}
