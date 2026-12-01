@@ -22,6 +22,7 @@ import DisplayNameSelector from "../components/DisplayNameSelector.jsx";
 import EnableGreeting from "../components/EnableGreeting.jsx";
 import EnableMarkEmpty from "../components/EnableMarkEmpty.jsx";
 import FilterStream from "../components/FilterStream.jsx";
+import EnableLocationSearch from "../components/EnableLocationSearch.jsx";
 
 function StatusSummaryRow({ label, value, color }) {
   return (
@@ -364,6 +365,7 @@ function Settings() {
 
             <ZoneSelector />
             <FilterStream />
+            <EnableLocationSearch/>
           </SettingsSection>
 
           <SettingsSection

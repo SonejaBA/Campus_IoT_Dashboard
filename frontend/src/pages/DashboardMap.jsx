@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Filter, ChevronDown, Layers } from "lucide-react";
+import { Filter, ChevronDown, Layers, Search, X } from "lucide-react";
 import CurrentCapacityChart from "../components/charts/CurrentCapacityChart";
 import { useSettings } from "../components/context/SettingsContext";
 import FillLevelPredictor from "../components/FillLevelPredictor";
@@ -85,43 +85,47 @@ function DropdownFilter({ options, activeValue, onSelect, icon: Icon, title }) {
       <button
         onClick={() => setIsOpen(!isOpen)}
         title={title}
-        className="flex 
-        items-center 
-        gap-2 
+        className="flex
+        h-10
+        items-center
+        gap-2
+        whitespace-nowrap
         bg-[var(--bg-card)]
+        text-sm
         text-[var(--text-primary)]
-        px-4 
-        py-2 
-        rounded-lg 
-        cursor-pointer 
+        px-4
+        rounded-lg
+        cursor-pointer
         shadow-[var(--shadow-card)]
-        backdrop-blur-[var(--backdrop-blur-light)]
-        justify-end"
+        backdrop-blur-[var(--backdrop-blur-light)]"
       >
-        <Icon size={16} />
+        <Icon size={16} className="shrink-0" />
         {activeLabel}
         <ChevronDown
           size={14}
           className={
-            isOpen ? "rotate-180 transition-transform" : "transition-transform"
+            isOpen
+              ? "shrink-0 rotate-180 transition-transform"
+              : "shrink-0 transition-transform"
           }
         />
       </button>
 
       {isOpen && (
         <div
-          className="absolute 
-        right-0 
-        top-full 
-        mt-2 
-        min-w-full 
+          className="absolute
+        right-0
+        top-full
+        mt-2
+        min-w-full
         bg-[var(--bg-card)]
-        text-[var(--text-primary)] 
-        rounded-lg 
-        shadow-[var(--shadow-card)] 
+        text-sm
+        text-[var(--text-primary)]
+        rounded-lg
+        shadow-[var(--shadow-card)]
         backdrop-blur-[var(--backdrop-blur-light)]
-        overflow-hidden 
-        p-2 
+        overflow-hidden
+        p-2
         whitespace-nowrap"
         >
           {options.map((option) => (
@@ -132,10 +136,10 @@ function DropdownFilter({ options, activeValue, onSelect, icon: Icon, title }) {
                 setIsOpen(false);
               }}
               className="
-                block 
-                w-full 
-                text-left 
-                px-4 
+                block
+                w-full
+                text-left
+                px-4
                 py-2
                 rounded-lg
                 hover:bg-[var(--bg-hover)]
@@ -155,6 +159,7 @@ function DashboardMap({ bins }) {
   const [activeFilter, setActiveFilter] = useState("all");
   const [wasteStream, setWasteStream] = useState("highest");
   const [isResetting, setIsResetting] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const { settings } = useSettings();
   const mapRef = useRef(null);
   const { isAdmin } = useAuth();
@@ -162,6 +167,9 @@ function DashboardMap({ bins }) {
   const activeStream = settings.enabledWasteStreamFilter
     ? wasteStream
     : "highest";
+  const activeSearch = settings.enabledLocationSearch
+    ? searchQuery.trim().toLowerCase()
+    : "";
 
   // Function to reset a bin from the map view
   const handleResetFromMap = async (binId) => {
@@ -194,6 +202,19 @@ function DashboardMap({ bins }) {
   };
 
   const zoneFilteredBins = (bins ?? []).filter((bin) => {
+    if (activeSearch) {
+      const paddedId = `bin-${String(bin.id).padStart(3, "0")}`;
+      const matchesSearch =
+        String(bin.id).includes(activeSearch) ||
+        paddedId.includes(activeSearch) ||
+        `bin ${bin.id}`.includes(activeSearch) ||
+        String(bin.location ?? "")
+          .toLowerCase()
+          .includes(activeSearch);
+
+      if (!matchesSearch) return false;
+    }
+
     if (bin.is_deactivated === true) return false;
 
     if (!settings.selectedZone || settings.selectedZone === "all") return true;
@@ -214,7 +235,38 @@ function DashboardMap({ bins }) {
 
   return (
     <div className="flex-1 relative">
-      <div className="absolute top-4 right-4 z-[1000] flex items-start gap-2">
+      <div className="absolute top-4 right-4 z-[1000] flex max-w-[calc(100%-2rem)] flex-wrap items-center justify-end gap-2">
+        {settings.enabledLocationSearch && (
+          <div className="flex h-10 w-56 items-center gap-2 rounded-lg bg-[var(--bg-card)] px-3 text-sm text-[var(--text-primary)] shadow-[var(--shadow-card)] backdrop-blur-[var(--backdrop-blur-light)] sm:w-64">
+            <Search
+              size={16}
+              className="shrink-0 text-[var(--text-secondary)]"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search location or ID..."
+              aria-label="Search bins by location or ID"
+              className="h-full w-full min-w-0 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
+            />
+            {activeSearch && (
+              <span className="shrink-0 text-xs text-[var(--text-secondary)]">
+                {filteredBins.length}
+              </span>
+            )}
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="shrink-0 cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        )}
         {settings.enabledWasteStreamFilter && (
           <DropdownFilter
             options={wasteStreamOptions}
@@ -262,9 +314,7 @@ function DashboardMap({ bins }) {
                   BIN-{String(bin["id"]).padStart(3, "0")}
                 </span>
               </div>
-              <span className="text-xs text-gray-400">
-                {bin.location}
-              </span>
+              <span className="text-xs text-gray-400">{bin.location}</span>
               <div className="mt-2 flex flex-row w-95 items-center justify-end gap-4">
                 <div className="h-50 w-70 flex flex-col">
                   <CurrentCapacityChart bin={bin} isPopup={true} />
@@ -272,7 +322,7 @@ function DashboardMap({ bins }) {
                 {/* Calculate and display the predicted time until full */}
                 <FillLevelPredictor binId={bin.id} />
               </div>
-              
+
               <div className="flex flex-row items-center justify-between w-95">
                 <span className="text-xs text-gray-400">
                   Last ping: {getRelativeTime(bin.time)}
