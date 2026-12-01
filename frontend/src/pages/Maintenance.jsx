@@ -525,61 +525,69 @@ const handleToggleDeactivation = async (bin) => {
 
         {/* Bin directory */}
         <section className="mt-4 rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur-strong)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)] sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="text-xl font-semibold">Bin directory</h2>
+<div className="space-y-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-semibold">Bin directory</h2>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  View and manage campus hardware.
+                </p>
+              </div>
 
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                View and manage campus hardware.
-              </p>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Showing {filteredBins.length} of {bins.length} bins
+              </span>
             </div>
 
-            <div className="flex flex-col gap-3 lg:flex-row">
-              {/* Search */}
-              <div className="relative">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              {/* Search stretches to fill available width */}
+              <div className="relative flex-1">
                 <Search
                   size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
                 />
 
                 <input
                   type="search"
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
-                  placeholder="Search bins..."
-                  className="w-full rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] py-2.5 pl-9 pr-3 text-sm text-[var(--control-text)] outline-none transition focus:border-[color:var(--border-hover)] sm:w-56"
+                  placeholder="Search bins by ID or location..."
+                  className="w-full rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] py-2.5 pl-9 pr-3 text-sm text-[var(--control-text)] outline-none transition focus:border-[color:var(--border-hover)]"
                 />
               </div>
 
-              {/* Zone filter */}
-              <select
-                value={zoneFilter}
-                onChange={(event) => setZoneFilter(event.target.value)}
-                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--dropdown-text))] outline-none"
-              >
-                <option value="all">All zones</option>
-                <option value="A">Zone A</option>
-                <option value="B">Zone B</option>
-                <option value="Unassigned">Unassigned</option>
-              </select>
-                 {/* Status filter */}
-                 <select
-                   value={statusFilter}
-                   onChange={(event) => setStatusFilter(event.target.value)}
-                   className="rounded-lg border border-[color:var(--control-border)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--dropdown-text))] outline-none"
-                 >
-                   <option value="all">All bins</option>
-                   <option value="active">Active</option>
-                   <option value="deactivated">Deactivated</option>
-                 </select>
-              <select
-                value={sensorFilter}
-                onChange={(event) => setSensorFilter(event.target.value)}
-                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--dropdown-text))] outline-none"
-              >
-                <option value="all">All sensors</option>
-                <option value="faulty">Possible faulty sensors</option>
-              </select>
+              {/* Filters stay grouped on the right */}
+              <div className="grid grid-cols-1 gap-3 sm:flex sm:shrink-0 sm:items-center">
+                <select
+                  value={zoneFilter}
+                  onChange={(event) => setZoneFilter(event.target.value)}
+                  className="rounded-lg border border-[color:var(--control-border)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--dropdown-text)] outline-none"
+                >
+                  <option value="all">All zones</option>
+                  <option value="A">Zone A</option>
+                  <option value="B">Zone B</option>
+                  <option value="Unassigned">Unassigned</option>
+                </select>
+
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  className="rounded-lg border border-[color:var(--control-border)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--dropdown-text)] outline-none"
+                >
+                  <option value="all">All bins</option>
+                  <option value="active">Active</option>
+                  <option value="deactivated">Deactivated</option>
+                </select>
+
+                <select
+                  value={sensorFilter}
+                  onChange={(event) => setSensorFilter(event.target.value)}
+                  className="rounded-lg border border-[color:var(--control-border)] bg-[var(--bg-card)] px-3 py-2.5 text-sm text-[var(--dropdown-text)] outline-none"
+                >
+                  <option value="all">All sensors</option>
+                  <option value="faulty">Faulty sensors</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -753,10 +761,6 @@ const handleToggleDeactivation = async (bin) => {
           </div>
 
           <div className="mt-4 flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>
-              Showing {filteredBins.length} of {bins.length} bins
-            </span>
-
             <span>Maintenance directory</span>
           </div>
         </section>
