@@ -4,9 +4,9 @@ import {
   MapPin,
   Pencil,
   Plus,
+  PowerOff,
   Search,
   Trash2,
-  Wrench,
   X,
   Eye,
   SquareSigma,
@@ -68,36 +68,42 @@ function Maintenance({ bins = [] }) {
     reader.onload = async (e) => {
       const text = e.target.result;
       // Split by newlines, skip the header row, and filter out empty rows
-      const rows = text.split("\n").slice(1).filter(row => row.trim());
-      
-      const binsToImport = rows.map(row => {
+      const rows = text
+        .split("\n")
+        .slice(1)
+        .filter((row) => row.trim());
+
+      const binsToImport = rows.map((row) => {
         const [id, location, lat, long, zone] = row.split(",");
         return {
           id: Number(id),
           location: location?.trim() || "Unassigned",
           lat: Number(lat),
           long: Number(long),
-          zone: zone?.trim() || null
+          zone: zone?.trim() || null,
         };
       });
 
       try {
-        const response = await authFetch(`${import.meta.env.VITE_API_URL}/api/bins/batch`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(binsToImport),
-        });
+        const response = await authFetch(
+          `${import.meta.env.VITE_API_URL}/api/bins/batch`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(binsToImport),
+          },
+        );
 
         if (!response.ok) throw new Error("Import failed");
-        
+
         alert(`Successfully imported ${binsToImport.length} bins!`);
-        window.location.reload(); 
+        window.location.reload();
       } catch (error) {
         console.error(error);
         alert("Failed to import bins. Check CSV format.");
       }
     };
-    
+
     reader.readAsText(file);
     event.target.value = null; // Reset input
   };
@@ -163,19 +169,22 @@ function Maintenance({ bins = [] }) {
     }
 
     try {
-      const response = await authFetch(`${import.meta.env.VITE_API_URL}/api/bins`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await authFetch(
+        `${import.meta.env.VITE_API_URL}/api/bins`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            id: Number(newBin.id),
+            lat: Number(newBin.lat),
+            long: Number(newBin.long),
+            location: newBin.location.trim(),
+            zone: newBin.zone || null,
+          }),
         },
-        body: JSON.stringify({
-          id: Number(newBin.id),
-          lat: Number(newBin.lat),
-          long: Number(newBin.long),
-          location: newBin.location.trim(),
-          zone: newBin.zone || null,
-        }),
-      });
+      );
 
       if (!response.ok) {
         const error = await response.json();
@@ -260,72 +269,71 @@ function Maintenance({ bins = [] }) {
     }
   };
 
-const handleToggleDeactivation = async (bin) => {
-  const currentState =
-    Object.prototype.hasOwnProperty.call(deactivationOverrides, bin.id)
+  const handleToggleDeactivation = async (bin) => {
+    const currentState = Object.prototype.hasOwnProperty.call(
+      deactivationOverrides,
+      bin.id,
+    )
       ? deactivationOverrides[bin.id]
       : bin.is_deactivated === true;
 
-  const nextState = !currentState;
+    const nextState = !currentState;
 
-  if (nextState) {
-    const confirmed = window.confirm(
-      `Are you sure you want to deactivate Bin ${bin.id}?`
-    );
-
-    if (!confirmed) {
-      return;
-    }
-  }
-
-  // Update the button immediately.
-  setDeactivationOverrides((prev) => ({
-    ...prev,
-    [bin.id]: nextState,
-  }));
-
-  try {
-    const response = await authFetch(
-      `${import.meta.env.VITE_API_URL}/api/bins/${bin.id}/deactivation`,
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          is_deactivated: nextState,
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(
-        error.detail || "Failed to update bin deactivation status."
+    if (nextState) {
+      const confirmed = window.confirm(
+        `Are you sure you want to deactivate Bin ${bin.id}?`,
       );
+
+      if (!confirmed) {
+        return;
+      }
     }
 
-    const updatedBin = await response.json();
-
+    // Update the button immediately.
     setDeactivationOverrides((prev) => ({
       ...prev,
-      [bin.id]: updatedBin.is_deactivated === true,
-    }));
-  } catch (error) {
-    console.error("Error updating bin deactivation:", error);
-
-    // Restore the previous state if the request failed.
-    setDeactivationOverrides((prev) => ({
-      ...prev,
-      [bin.id]: currentState,
+      [bin.id]: nextState,
     }));
 
-    alert(
-      error.message || "Failed to update bin deactivation status."
-    );
-  }
-};
+    try {
+      const response = await authFetch(
+        `${import.meta.env.VITE_API_URL}/api/bins/${bin.id}/deactivation`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            is_deactivated: nextState,
+          }),
+        },
+      );
 
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(
+          error.detail || "Failed to update bin deactivation status.",
+        );
+      }
+
+      const updatedBin = await response.json();
+
+      setDeactivationOverrides((prev) => ({
+        ...prev,
+        [bin.id]: updatedBin.is_deactivated === true,
+      }));
+    } catch (error) {
+      console.error("Error updating bin deactivation:", error);
+
+      // Restore the previous state if the request failed.
+      setDeactivationOverrides((prev) => ({
+        ...prev,
+        [bin.id]: currentState,
+      }));
+
+      alert(error.message || "Failed to update bin deactivation status.");
+    }
+  };
 
   const handleRemoveBin = async (binId) => {
     const confirmed = window.confirm(
@@ -361,21 +369,19 @@ const handleToggleDeactivation = async (bin) => {
     navigate(`/?binId=${binId}`);
   };
 
-  const handleViewAnalytics = (binId) =>{
-    navigate(`/analytics/?binId=${binId}`)
-  }
+  const handleViewAnalytics = (binId) => {
+    navigate(`/analytics/?binId=${binId}`);
+  };
 
-  const criticalCount = bins.filter(
-    (bin) => Number(bin.fill_level ?? 0) >= 80,
+  const zoneACount = bins.filter((bin) => bin.zone === "A").length;
+  const zoneBCount = bins.filter((bin) => bin.zone === "B").length;
+  const deactivatedCount = bins.filter((bin) =>
+    Object.prototype.hasOwnProperty.call(deactivationOverrides, bin.id)
+      ? deactivationOverrides[bin.id]
+      : bin.is_deactivated === true,
   ).length;
-
-  const warningCount = bins.filter(
-    (bin) =>
-      Number(bin.fill_level ?? 0) >= 50 && Number(bin.fill_level ?? 0) < 80,
-  ).length;
-
-  const assignedCount = bins.filter(
-    (bin) => bin.zone === "Zone A" || bin.zone === "Zone B",
+  const faultySensorCount = bins.filter(
+    (bin) => maintenanceStatus[bin.id]?.needs_maintenance === true,
   ).length;
 
   const filteredBins = useMemo(() => {
@@ -392,8 +398,10 @@ const handleToggleDeactivation = async (bin) => {
       const matchesZone =
         zoneFilter === "all" || (bin.zone ?? "Unassigned") === zoneFilter;
 
-      const isDeactivated =
-        Object.prototype.hasOwnProperty.call(deactivationOverrides, bin.id)
+      const isDeactivated = Object.prototype.hasOwnProperty.call(
+        deactivationOverrides,
+        bin.id,
+      )
         ? deactivationOverrides[bin.id]
         : bin.is_deactivated === true;
 
@@ -406,22 +414,17 @@ const handleToggleDeactivation = async (bin) => {
         sensorFilter === "all" ||
         maintenanceStatus[bin.id]?.needs_maintenance === true;
 
-      return (
-        matchesSearch &&
-        matchesZone &&
-        matchesStatus &&
-        matchesSensor
-      );
+      return matchesSearch && matchesZone && matchesStatus && matchesSensor;
     });
   }, [
-  bins,
-  searchTerm,
-  zoneFilter,
-  statusFilter,
-  sensorFilter,
-  maintenanceStatus,
-  deactivationOverrides,
-]);
+    bins,
+    searchTerm,
+    zoneFilter,
+    statusFilter,
+    sensorFilter,
+    maintenanceStatus,
+    deactivationOverrides,
+  ]);
 
   return (
     <main className="min-h-full flex-1 overflow-auto px-5 py-8 text-[var(--text-primary)] sm:px-8 lg:px-10">
@@ -449,83 +452,84 @@ const handleToggleDeactivation = async (bin) => {
               onChange={handleFileUpload}
               className="hidden"
             />
-            
+
             <button
-            type="button"
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--control-border)] backdrop-blur-[var(--backdrop-blur)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
-          >
-            <Plus size={17} />
-            Add bin
-          </button>
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--control-border)] backdrop-blur-[var(--backdrop-blur)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+            >
+              <Plus size={17} />
+              Add bin
+            </button>
             <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--control-border)] backdrop-blur-[var(--backdrop-blur)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
-          >
-            <Upload size={17} />
-            Import CSV
-          </button>
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--control-border)] backdrop-blur-[var(--backdrop-blur)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+            >
+              <Upload size={17} />
+              Import CSV
+            </button>
           </div>
-          
         </header>
 
-        {/* Summary cards */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)]">
-            <div className="flex items-center gap-3">
-              <Wrench size={20} />
-              <span className="text-sm text-[var(--text-secondary)]">
-                Total bins
+{/* Summary cards */}
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="flex flex-col justify-between rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)]">
+            <div className="flex items-start gap-3">
+              <MapPin size={20} className="mt-0.5 shrink-0" />
+              <span className="text-sm leading-snug text-[var(--text-secondary)]">
+                Bins at Zone A
               </span>
             </div>
 
-            <p className="mt-4 text-3xl font-bold">{bins.length}</p>
+            <p className="mt-4 text-3xl font-bold">{zoneACount}</p>
           </div>
 
-          <div className="rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)]">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col justify-between rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)]">
+            <div className="flex items-start gap-3">
+              <MapPin size={20} className="mt-0.5 shrink-0" />
+              <span className="text-sm leading-snug text-[var(--text-secondary)]">
+                Bins at Zone B
+              </span>
+            </div>
+
+            <p className="mt-4 text-3xl font-bold">{zoneBCount}</p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)]">
+            <div className="flex items-start gap-3">
+              <PowerOff
+                size={20}
+                className="mt-0.5 shrink-0"
+              />
+              <span className="text-sm leading-snug text-[var(--text-secondary)]">
+                Deactivated bins
+              </span>
+            </div>
+
+            <p className="mt-4 text-3xl font-bold">{deactivatedCount}</p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)]">
+            <div className="flex items-start gap-3">
               <AlertTriangle
                 size={20}
-                className="text-[var(--status-critical)]"
+                className="mt-0.5 shrink-0"
               />
-              <span className="text-sm text-[var(--text-secondary)]">
-                Critical
+              <span className="text-sm leading-snug text-[var(--text-secondary)]">
+                Bins with possible faulty sensors
               </span>
             </div>
 
-            <p className="mt-4 text-3xl font-bold">{criticalCount}</p>
-          </div>
-
-          <div className="rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)]">
-            <div className="flex items-center gap-3">
-              <AlertTriangle
-                size={20}
-                className="text-[var(--status-warning)]"
-              />
-              <span className="text-sm text-[var(--text-secondary)]">
-                Warning
-              </span>
-            </div>
-
-            <p className="mt-4 text-3xl font-bold">{warningCount}</p>
-          </div>
-
-          <div className="rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)]">
-            <div className="flex items-center gap-3">
-              <MapPin size={20} />
-              <span className="text-sm text-[var(--text-secondary)]">
-                Assigned to zone
-              </span>
-            </div>
-
-            <p className="mt-4 text-3xl font-bold">{assignedCount}</p>
+            <p className="mt-4 text-3xl font-bold">
+              {maintenanceLoading ? "Loading..." : maintenanceError ? "—" : faultySensorCount}
+            </p>
           </div>
         </section>
 
         {/* Bin directory */}
         <section className="mt-4 rounded-xl bg-[var(--bg-card)] backdrop-blur-[var(--backdrop-blur-strong)] [border:var(--border-subtle)] p-5 shadow-[var(--shadow-card-subtle)] sm:p-6">
-<div className="space-y-4">
+          <div className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h2 className="text-xl font-semibold">Bin directory</h2>
@@ -610,10 +614,12 @@ const handleToggleDeactivation = async (bin) => {
               <tbody>
                 {filteredBins.map((bin) => {
                   const status = getBinStatus(bin.fill_level);
-                  const isDeactivated =
-                    Object.prototype.hasOwnProperty.call(deactivationOverrides, bin.id)
-                      ? deactivationOverrides[bin.id]
-                      : bin.is_deactivated === true;
+                  const isDeactivated = Object.prototype.hasOwnProperty.call(
+                    deactivationOverrides,
+                    bin.id,
+                  )
+                    ? deactivationOverrides[bin.id]
+                    : bin.is_deactivated === true;
                   return (
                     <tr
                       key={bin.id}
@@ -624,14 +630,12 @@ const handleToggleDeactivation = async (bin) => {
                           <span>BIN-{String(bin.id).padStart(3, "0")}</span>
 
                           {isDeactivated && (
-                          <span className="w-fit rounded-md bg-gray-200 px-2 py-1 text-xs font-medium text-gray-700">
-                            Deactivated
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-
+                            <span className="w-fit rounded-md bg-gray-200 px-2 py-1 text-xs font-medium text-gray-700">
+                              Deactivated
+                            </span>
+                          )}
+                        </div>
+                      </td>
 
                       <td className="px-4 py-4 text-[var(--text-secondary)]">
                         {bin.location || "Unassigned"}
@@ -649,24 +653,29 @@ const handleToggleDeactivation = async (bin) => {
                         <div className="flex flex-wrap gap-2">
                           {["compost", "recycle", "landfill"].map((sensor) => {
                             const needsMaintenance =
-                              maintenanceStatus[bin.id]?.sensors?.[sensor] === true;
+                              maintenanceStatus[bin.id]?.sensors?.[sensor] ===
+                              true;
 
                             let sensorLabel = "Loading";
-                            let sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-secondary)] [border:var(--border-card)]";
+                            let sensorClass =
+                              "bg-[var(--bg-card-strong)]/60 text-[var(--text-secondary)] [border:var(--border-card)]";
                             let sensorIcon = "";
 
                             if (maintenanceError) {
                               sensorLabel = "Error";
-                              sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-warning)] [border:var(--border-warning)]";
+                              sensorClass =
+                                "bg-[var(--bg-card-strong)]/60 text-[var(--text-warning)] [border:var(--border-warning)]";
                               sensorIcon = "";
                             } else if (!maintenanceLoading) {
                               if (needsMaintenance) {
                                 sensorLabel = "Warning";
-                                sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-bad)] [border:var(--border-bad)]";
+                                sensorClass =
+                                  "bg-[var(--bg-card-strong)]/60 text-[var(--text-bad)] [border:var(--border-bad)]";
                                 sensorIcon = "";
                               } else {
                                 sensorLabel = "OK";
-                                sensorClass = "bg-[var(--bg-card-strong)]/60 text-[var(--text-good)] [border:var(--border-good)]";
+                                sensorClass =
+                                  "bg-[var(--bg-card-strong)]/60 text-[var(--text-good)] [border:var(--border-good)]";
                                 sensorIcon = "";
                               }
                             }
@@ -676,11 +685,12 @@ const handleToggleDeactivation = async (bin) => {
                                 key={sensor}
                                 className={`rounded-md px-2 py-1 text-xs font-medium ${sensorClass}`}
                               >
-                                {sensor.charAt(0).toUpperCase() + sensor.slice(1)}:{" "}
-                                {sensorLabel} {sensorIcon}
+                                {sensor.charAt(0).toUpperCase() +
+                                  sensor.slice(1)}
+                                : {sensorLabel} {sensorIcon}
                               </span>
-                             );
-                           })}
+                            );
+                          })}
                         </div>
                       </td>
 
@@ -718,19 +728,22 @@ const handleToggleDeactivation = async (bin) => {
                           >
                             <SquareSigma size={16} />
                           </button>
-                             <button
-                               type="button"
-                               title={isDeactivated ? "Reactivate bin" : "Deactivate bin"}
-                               onClick={() => handleToggleDeactivation(bin)}
-                               className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
-                                 isDeactivated
-                                   ? "bg-[var(--bg-card)] text-[var(--text-good)] [border:var(--border-good)] hover:bg-[var(--bg-card-strong)/90]"
-                                   : "bg-[var(--bg-card)] text-[var(--text-bad)] [border:var(--border-bad)] hover:bg-[var(--bg-card-strong)/90]"
-                               }`}
-                             >
-                               {isDeactivated ? "Reactivate" : "Deactivate"}
-                             </button>
-
+                          <button
+                            type="button"
+                            title={
+                              isDeactivated
+                                ? "Reactivate bin"
+                                : "Deactivate bin"
+                            }
+                            onClick={() => handleToggleDeactivation(bin)}
+                            className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                              isDeactivated
+                                ? "bg-[var(--bg-card)] text-[var(--text-good)] [border:var(--border-good)] hover:bg-[var(--bg-card-strong)/90]"
+                                : "bg-[var(--bg-card)] text-[var(--text-bad)] [border:var(--border-bad)] hover:bg-[var(--bg-card-strong)/90]"
+                            }`}
+                          >
+                            {isDeactivated ? "Reactivate" : "Deactivate"}
+                          </button>
 
                           <button
                             type="button"
