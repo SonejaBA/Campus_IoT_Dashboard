@@ -626,14 +626,11 @@ function Maintenance({ bins = [] }) {
                       className="border-b border-[color:var(--border-subtle)] transition hover:bg-[var(--bg-hover)]"
                     >
                       <td className="px-4 py-4 font-semibold">
-                        <div className="flex flex-col gap-1">
+                        <div className={`flex flex-col items-centergap-1 ${isDeactivated ? "opacity-40" : ""}`}>
                           <span>BIN-{String(bin.id).padStart(3, "0")}</span>
-
-                          {isDeactivated && (
-                            <span className="w-fit rounded-md bg-gray-200 px-2 py-1 text-xs font-medium text-gray-700">
-                              Deactivated
-                            </span>
-                          )}
+                        </div>
+                        <div className={`text-xs text-[var(--text-secondary)] ${isDeactivated ? "opacity-40" : ""}`}>
+                          {isDeactivated && ("deactivated")}
                         </div>
                       </td>
 
@@ -714,8 +711,9 @@ function Maintenance({ bins = [] }) {
                           <button
                             type="button"
                             title="View bin on map"
+                            disabled={isDeactivated}
                             onClick={() => handleViewClick(bin.id)}
-                            className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] p-2 text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+                            className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] p-2 text-[var(--control-text)] transition hover:bg-[var(--control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <Eye size={16} />
                           </button>
