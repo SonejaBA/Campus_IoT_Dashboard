@@ -213,16 +213,27 @@ function DashboardMap({ bins }) {
     }
 
     if (activeSearch) {
-      const paddedId = `bin-${String(bin.id).padStart(3, "0")}`;
-      const matchesSearch =
-        String(bin.id).includes(activeSearch) ||
-        paddedId.includes(activeSearch) ||
-        `bin ${bin.id}`.includes(activeSearch) ||
-        String(bin.location ?? "")
-          .toLowerCase()
-          .includes(activeSearch);
+      const rawId = String(bin.id);
+      const paddedNum = rawId.padStart(3, "0");
+      const normalizedIdQuery = activeSearch.replace(/^bin[\s-]*/i, "");
+      const isNumericQuery = /^\d+$/.test(normalizedIdQuery);
 
-      if (!matchesSearch) return false;
+      const matchesId =
+        rawId.includes(activeSearch) ||
+        `bin-${paddedNum}`.includes(activeSearch) ||
+        `bin ${paddedNum}`.includes(activeSearch) ||
+        `bin-${rawId}`.includes(activeSearch) ||
+        `bin ${rawId}`.includes(activeSearch) ||
+        (isNumericQuery &&
+          (paddedNum.includes(normalizedIdQuery) ||
+            (!normalizedIdQuery.startsWith("0") &&
+              rawId.includes(normalizedIdQuery))));
+
+      const matchesLocation = String(bin.location ?? "")
+        .toLowerCase()
+        .includes(activeSearch);
+
+      if (!matchesId && !matchesLocation) return false;
     }
 
     if (!settings.selectedZone || settings.selectedZone === "all") return true;
