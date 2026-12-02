@@ -8,9 +8,37 @@ from supabase import create_client, Client
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
 from typing import List
-import os
+import os       # Access environment variables
+import json     # Parse sensor registry configuration
+import math     # Validate numeric sensor readings
 
 load_dotenv()
+# ---------------------------------
+# SENSOR CONFIGURATION
+# ---------------------------------
+
+# Enable accelerated testing when true.
+# Production mode is the default.
+TEST_MODE = os.getenv("TEST_MODE", "false").lower() == "true"
+
+# Waste station assigned to the test sensor
+TEST_BIN_ID = os.getenv("TEST_BIN_ID")
+
+# Unique identifier of the test sensor
+TEST_SENSOR_ID = os.getenv("TEST_SENSOR_ID")
+
+# Waste stream being tested: compost, recycle, or landfill
+TEST_CAN_TYPE = os.getenv("TEST_CAN_TYPE")
+
+# Distance in millimeters when the test can is empty
+TEST_EMPTY_DISTANCE = os.getenv("TEST_EMPTY_DISTANCE")
+
+# Registered production sensors and their assignments.
+# Loaded from environment configuration to avoid hardcoded
+# sensor assignments within the telemetry endpoint.
+SENSOR_REGISTRY = json.loads(
+    os.getenv("SENSOR_REGISTRY", "{}")
+)
 security = HTTPBearer()
 
 SUPABASE_CLIENT = os.getenv("SUPABASE_CLIENT")
@@ -89,11 +117,30 @@ class BinUpdate(BaseModel):
     location: str
     zone: str | None = None
 
+# Universal data model for incoming sensor readings.
+# Supports both distance-based and percentage-based sensors.
 class TelemetryCreate(BaseModel):
-    bin_id: int
-    sensor_id: int
-    distance_mm: int
+
+    # Unique sensor identifier (numeric or alphanumeric)
+    sensor_id: int | str
+
+    # Optional waste station identifier
+    bin_id: int | None = None
+
+    # Distance from the sensor to the waste in millimeters
+    distance_mm: float | None = None
+
+    # Fill percentage for sensors that calculate fill directly
+    fill_percentage: float | None = None
+
+    # Optional remaining sensor battery percentage
     battery_level: int | None = None
+
+# Shared operational thresholds for all sensors
+class SensorSettings(BaseModel):
+
+    warning_threshold: int
+    critical_threshold: int
 
 class BinDeactivationUpdate(BaseModel):
     is_deactivated: bool
@@ -543,37 +590,207 @@ async def reset_bin_status(bin_id: int):
     
 # Receive real sensor readings from Dragino
 
+# ---------------------------------
+# SHARED SENSOR THRESHOLDS
+# ---------------------------------
+
+# Retrieve current operational thresholds
+@app.get("/api/sensor-settings")
+def get_sensor_settings():
+
+    response = (
+        supabase.table("sensor_settings")
+        .select("warning_threshold, critical_threshold")
+        .eq("id", 1)
+        .limit(1)
+        .execute()
+    )
+
+    if not response.data:
+        raise HTTPException(
+            status_code=404,
+            detail="Sensor settings not found"
+        )
+
+    return response.data[0]
+
+
+# Update operational thresholds (administrators only)
+@app.patch(
+    "/api/sensor-settings",
+    dependencies=[Depends(require_admin)]
+)
+def update_sensor_settings(data: SensorSettings):
+
+    # Validate threshold ranges
+    if not 0 <= data.warning_threshold < data.critical_threshold <= 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid threshold values"
+        )
+
+    # Save shared thresholds to Supabase
+    response = (
+        supabase.table("sensor_settings")
+        .update({
+            "warning_threshold": data.warning_threshold,
+            "critical_threshold": data.critical_threshold
+        })
+        .eq("id", 1)
+        .execute()
+    )
+
+    if not response.data:
+        raise HTTPException(
+            status_code=404,
+            detail="Sensor settings not found"
+        )
+
+    return response.data[0]
+
+# ---------------------------------
+# UNIVERSAL SENSOR TELEMETRY API
+# ---------------------------------
+
 @app.post("/api/telemetry")
 def receive_telemetry(data: TelemetryCreate):
 
-    if data.bin_id != 128 or data.sensor_id != 2:
-        raise HTTPException(
-            status_code=400,
-            detail="Only Bin 128, Sensor 2 is enabled for testing"
-        )
-
-    if not 0 < data.distance_mm < 65535:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid distance reading"
-        )
-
-    # Temporary calibration: 1500 mm = empty
-    empty_distance = 1500
-
-    landfill = round(
-        max(0, min(100,
-            (empty_distance - data.distance_mm)
-            / empty_distance * 100
-        ))
-    )
-
     try:
-        # Read the current bin values
+
+        # Convert sensor ID to a consistent string format
+        sensor_id = str(data.sensor_id)
+
+        # ---------------------------------
+        # TEST / PRODUCTION MODE
+        # ---------------------------------
+
+        if TEST_MODE:
+
+            # Only accept the configured test sensor
+            if sensor_id != TEST_SENSOR_ID:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Sensor is not assigned to test mode"
+                )
+
+            # Retrieve test assignments from .env
+            bin_id = int(TEST_BIN_ID)
+            can_type = TEST_CAN_TYPE
+            empty_distance = float(TEST_EMPTY_DISTANCE)
+
+        else:
+
+            # Retrieve registered production sensor
+            sensor = SENSOR_REGISTRY.get(sensor_id)
+
+            if sensor is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Sensor is not registered"
+                )
+
+            # Retrieve station assignment and calibration
+            bin_id = int(sensor["bin_id"])
+            can_type = sensor["can_type"]
+            empty_distance = sensor.get("empty_distance_mm")
+
+        # Verify that the requested station matches
+        # the configured sensor assignment
+        if data.bin_id is not None and data.bin_id != bin_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Sensor does not belong to this station"
+            )
+
+        # Validate assigned waste stream
+        if can_type not in ("compost", "recycle", "landfill"):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid waste stream"
+            )
+
+        # ---------------------------------
+        # VALIDATE SENSOR MEASUREMENT
+        # ---------------------------------
+
+        # Require exactly one measurement type
+        if (
+            (data.distance_mm is None)
+            == (data.fill_percentage is None)
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Provide either distance or fill percentage"
+            )
+
+        # Sensors that report fill percentage directly
+        if data.fill_percentage is not None:
+
+            if (
+                not math.isfinite(data.fill_percentage)
+                or not 0 <= data.fill_percentage <= 100
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid fill percentage"
+                )
+
+            sensor_fill = round(data.fill_percentage)
+
+        # Sensors that report distance
+        else:
+
+            if (
+                not math.isfinite(data.distance_mm)
+                or data.distance_mm <= 0
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid distance reading"
+                )
+
+            # Validate sensor calibration
+            if empty_distance is None:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Sensor calibration is missing"
+                )
+
+            empty_distance = float(empty_distance)
+
+            if (
+                not math.isfinite(empty_distance)
+                or empty_distance <= 0
+            ):
+                raise HTTPException(
+                    status_code=500,
+                    detail="Invalid sensor calibration"
+                )
+
+            # Convert distance into fill percentage
+            sensor_fill = round(
+                max(0, min(100,
+                    (empty_distance - data.distance_mm)
+                    / empty_distance * 100
+                ))
+            )
+
+        # Validate optional battery percentage
+        if data.battery_level is not None:
+            if not 0 <= data.battery_level <= 100:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid battery percentage"
+                )
+
+        # ---------------------------------
+        # RETRIEVE CURRENT STATION DATA
+        # ---------------------------------
+
         response = (
             supabase.table("bins")
             .select("*")
-            .eq("id", 128)
+            .eq("id", bin_id)
             .limit(1)
             .execute()
         )
@@ -581,27 +798,40 @@ def receive_telemetry(data: TelemetryCreate):
         if not response.data:
             raise HTTPException(
                 status_code=404,
-                detail="Bin 128 not found"
+                detail=f"Station {bin_id} not found"
             )
 
         current = response.data[0]
 
-        compost = current.get("compost", 0)
-        recycle = current.get("recycle", 0)
+        # Preserve readings from other waste streams
+        waste_streams = {
+            "compost": current.get("compost") or 0,
+            "recycle": current.get("recycle") or 0,
+            "landfill": current.get("landfill") or 0
+        }
+
+        # Update only the can assigned to this sensor
+        waste_streams[can_type] = sensor_fill
+
+        # Overall station status uses the fullest can
+        fill_level = max(waste_streams.values())
+
+        # Preserve existing battery level if none provided
         battery = (
             data.battery_level
             if data.battery_level is not None
             else current.get("battery_level", 100)
         )
 
-        fill_level = max(compost, recycle, landfill)
+        # ---------------------------------
+        # SAVE TELEMETRY HISTORY
+        # ---------------------------------
 
-        # Save a new telemetry history record
         log = {
-            "bin_id": 128,
-            "compost": compost,
-            "recycle": recycle,
-            "landfill": landfill,
+            "bin_id": bin_id,
+            "compost": waste_streams["compost"],
+            "recycle": waste_streams["recycle"],
+            "landfill": waste_streams["landfill"],
             "fill_level": fill_level,
             "battery_level": battery,
             "time": datetime.now(timezone.utc).isoformat()
@@ -613,21 +843,48 @@ def receive_telemetry(data: TelemetryCreate):
             .execute()
         )
 
+        # ---------------------------------
+        # TERMINAL OUTPUT
+        # ---------------------------------
+
+        print(f"Station: {bin_id}")
+        print(f"Sensor: {sensor_id}")
+        print(f"Can: {can_type}")
+        print(f"Sensor fill: {sensor_fill}%")
+        print(f"Compost: {waste_streams['compost']}%")
+        print(f"Recycle: {waste_streams['recycle']}%")
+        print(f"Landfill: {waste_streams['landfill']}%")
+        print(f"Overall station fill: {fill_level}%")
+        print(f"Test mode: {TEST_MODE}")
+
+        # ---------------------------------
+        # RETURN SENSOR RESPONSE
+        # ---------------------------------
+
         return {
             "status": "saved",
-            "sensor_id": 2,
+            "test_mode": TEST_MODE,
+            "bin_id": bin_id,
+            "sensor_id": sensor_id,
+            "can_type": can_type,
+            "sensor_fill": sensor_fill,
             "distance_mm": data.distance_mm,
-            "landfill": landfill,
+            "compost": waste_streams["compost"],
+            "recycle": waste_streams["recycle"],
+            "landfill": waste_streams["landfill"],
             "fill_level": fill_level,
             "data": result.data
         }
 
     except HTTPException:
         raise
+
     except Exception as error:
+        print(f"Telemetry error: {error}")
+
         raise HTTPException(
             status_code=500,
-            detail=str(error)
+            detail="Unable to process telemetry"
         )
 
 @app.get("/api/overserviced", dependencies=[Depends(require_admin)])

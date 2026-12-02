@@ -29,8 +29,8 @@ WARNING_INTERVAL = 60 * 60    # 1  hours
 CRITICAL_INTERVAL = 10 * 60   # 10 minutes
 
 if DEMO_MODE:
-    NORMAL_INTERVAL = 30        # 30 SEC
-    WARNING_INTERVAL = 15       # 15 seconds
+    NORMAL_INTERVAL = 10        # 30 SEC
+    WARNING_INTERVAL = 10       # 15 seconds
     CRITICAL_INTERVAL = 5       # 5 seconds
 SEND_TO_API = True
 
@@ -80,14 +80,17 @@ def extract_distance(message):
 
 def get_read_interval(fill_level):
 
+    # Critical: increase sampling frequency
     if fill_level >= CRITICAL_THRESHOLD:
         print("CRITICAL MODE ACTIVATED")
         return CRITICAL_INTERVAL
 
+    # Warning: maintain normal sampling frequency
     elif fill_level >= WARNING_THRESHOLD:
         print("WARNING MODE ACTIVATED")
-        return WARNING_INTERVAL
+        return NORMAL_INTERVAL
 
+    # Normal: maintain normal sampling frequency
     else:
         print("NORMAL MODE ACTIVATED")
         return NORMAL_INTERVAL
@@ -114,10 +117,10 @@ def send_to_api(distance):
 
         result = response.json()
 
-        fill_level = result.get("landfill")
+        fill_level = result.get("sensor_fill")
 
         print("Sent to FastAPI successfully!")
-        print("Landfill fill:", fill_level, "%")
+        print("Sensor fill:", fill_level, "%")
 
         return fill_level
 
