@@ -655,24 +655,24 @@ function Maintenance({ bins = [] }) {
 
                             let sensorLabel = "Loading";
                             let sensorClass =
-                              "bg-[var(--bg-card-strong)]/60 text-[var(--text-secondary)] [border:var(--border-card)]";
+                              "bg-[var(--bg-card)] text-[var(--text-secondary)] [border:var(--border-card)]";
                             let sensorIcon = "";
 
                             if (maintenanceError) {
                               sensorLabel = "Error";
                               sensorClass =
-                                "bg-[var(--bg-card-strong)]/60 text-[var(--text-warning)] [border:var(--border-warning)]";
+                                "bg-[var(--bg-card)] text-[var(--text-warning)] [border:var(--border-warning)]";
                               sensorIcon = "";
                             } else if (!maintenanceLoading) {
                               if (needsMaintenance) {
                                 sensorLabel = "Warning";
                                 sensorClass =
-                                  "bg-[var(--bg-card-strong)]/60 text-[var(--text-bad)] [border:var(--border-bad)]";
+                                  "bg-[var(--bg-card)] text-[var(--text-bad)] [border:var(--border-bad)]";
                                 sensorIcon = "";
                               } else {
                                 sensorLabel = "OK";
                                 sensorClass =
-                                  "bg-[var(--bg-card-strong)]/60 text-[var(--text-good)] [border:var(--border-good)]";
+                                  "bg-[var(--bg-card)] text-[var(--text-good)] [border:var(--border-good)]";
                                 sensorIcon = "";
                               }
                             }
