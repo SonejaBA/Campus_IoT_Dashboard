@@ -16,7 +16,7 @@ const defaultSettings = {
   selectedZone: "all",
   enabledGreeting: false,
   enabledMarkEmpty: false,
-  enabledWasteStreamFilter: false,
+  enabledWasteStreamFilter: true,
   enabledLocationSearch: true,
 };
 
