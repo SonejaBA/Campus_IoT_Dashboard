@@ -118,7 +118,6 @@ function UsersTable({ filteredUsers, loading, onRoleChange, onDeleteUser }) {
                 >
                   <Trash2
                     size={16}
-                    className="text-[var(--text-danger)] hover:text-[var(--text-danger-hover)] transition-colors"
                   />
                 </button>
               </td>

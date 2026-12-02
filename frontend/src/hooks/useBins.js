@@ -20,7 +20,7 @@ function useBins(user){
         .channel('realtime_bins')
         .on(
             'postgres_changes',
-            { event: 'UPDATE', schema: 'public', table: 'bins' },
+            { event: '*', schema: 'public', table: 'bins' },
             (payload) => {
             setBins((prevBins) =>
                 prevBins.map((bin) =>

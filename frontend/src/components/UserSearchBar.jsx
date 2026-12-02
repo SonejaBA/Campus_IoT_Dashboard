@@ -1,7 +1,6 @@
 import { Search, X } from "lucide-react";
 
 function UserSearchBar({ searchTerm, setSearchTerm }) {
-    console.log(searchTerm)
   return (
     <div className="relative w-fit h-10 rounded-xl ml-auto bg-[var(--bg-card)] [border:var(--border-card)] text-[var(--text-primary)] shadow-[var(--shadow-card)] backdrop-blur-[var(--backdrop-blur)] z-[50]">
       <Search

@@ -1,12 +1,11 @@
 import { useState, useEffect } from "react";
-import { supabase } from "../services/supabaseClient";
+import { supabase, authFetch } from "../services/supabaseClient";
 import { toast } from "sonner";
 import { Plus, X } from "lucide-react";
 import UserSearchBar from "../components/UserSearchBar";
 import PendingRequests from "../components/PendingRequests";
 import UsersTable from "../components/UsersTable";
 import { useAuth } from "../components/context/AuthContext";
-import { authFetch } from "../services/supabaseClient";
 
 function Users() {
   const { user: currentUser } = useAuth();
@@ -117,11 +116,12 @@ function Users() {
       !newUser.password.trim() ||
       !newUser.role
     ) {
-      alert("Please complete all required fields.");
+      toast.error("Please complete all required fields.");
       return;
     }
 
     try {
+      setAddUserLoading(true);
       // 2. Fire the POST request to your backend
       const response = await authFetch(
         `${import.meta.env.VITE_API_URL}/api/users`,
@@ -159,6 +159,8 @@ function Users() {
     } catch (error) {
       console.error("Error creating user:", error);
       toast.error(error.message || "Failed to create user.");
+    } finally {
+      setAddUserLoading(false);
     }
   };
 
@@ -196,67 +198,69 @@ function Users() {
   });
 
   return (
-    <div className="flex-1 text-[var(--text-primary)] p-10 flex flex-col gap-4">
-      <div className="mb-3 hidden md:block">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-            Operations Control Center
-          </p>
+    <div className="w-full px-5 py-8 text-[var(--text-primary)] sm:px-8 lg:px-10">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
+        <div className="mb-3 hidden md:block">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
+              Operations Control Center
+            </p>
 
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-            Users & Access Management
-          </h1>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+              Users & Access Management
+            </h1>
 
-          <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)]">
-            View and manage team-member roles.
-          </p>
+            <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)]">
+              View and manage team-member roles.
+            </p>
+          </div>
         </div>
-      </div>
-      <PendingRequests
-        pendingUsers={pendingUsers}
-        onApprove={handleApprove}
-        onDeny={handleDeny}
-      />
+        <PendingRequests
+          pendingUsers={pendingUsers}
+          onApprove={handleApprove}
+          onDeny={handleDeny}
+        />
 
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => {
-            setShowAddModal(true);
-            setNewUser({
-              email: "",
-              display_name: "",
-              password: "",
-              role: "viewer",
-            });
-          }}
-          className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--control-border)] backdrop-blur-[var(--backdrop-blur)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
-        >
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              setShowAddModal(true);
+              setNewUser({
+                email: "",
+                display_name: "",
+                password: "",
+                role: "viewer",
+              });
+            }}
+            className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-xl border border-[color:var(--control-border)] backdrop-blur-[var(--backdrop-blur)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+          >
           <Plus size={17} />
           Add user
-        </button>
-        <UserSearchBar searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
-      </div>
+          </button>
+          <UserSearchBar searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
+        </div>
 
-      <div
-        className=" 
-        bg-[var(--bg-card)] 
-        rounded-xl 
-        p-4 
-        backdrop-blur-[var(--backdrop-blur)]
-        [border:var(--border-card)]
-        w-full
-        "
-      >
-        <h2 className="text-[var(--text-primary)] font-semibold mb-2">
-          Registered Users
-        </h2>
-        <UsersTable
-          filteredUsers={filteredUsers}
-          loading={loading}
-          onRoleChange={handleRoleChange}
-          onDeleteUser={handleDeleteUser}
-        />
+        <div
+          className=" 
+          bg-[var(--bg-card)] 
+          rounded-xl 
+          p-4 
+          backdrop-blur-[var(--backdrop-blur)]
+          [border:var(--border-card)]
+          w-full
+          "
+        >
+          <h2 className="text-[var(--text-primary)] font-semibold mb-2">
+            Registered Users
+          </h2>
+          <UsersTable
+            filteredUsers={filteredUsers}
+            loading={loading}
+            onRoleChange={handleRoleChange}
+            onDeleteUser={handleDeleteUser}
+          />
+        </div>
       </div>
 
       {showAddModal && (
@@ -274,7 +278,8 @@ function Users() {
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="rounded-lg p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                disabled={addUserLoading}
+                className="rounded-lg p-2 text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
                 title="Close"
               >
                 <X size={18} />
@@ -345,18 +350,20 @@ function Users() {
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
+                disabled={addUserLoading}
                 onClick={() => setShowAddModal(false)}
-                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
 
               <button
                 type="button"
+                disabled={addUserLoading}
                 onClick={handleSaveUser}
-                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)]"
+                className="rounded-lg border border-[color:var(--control-border)] bg-[var(--control-bg)] px-4 py-2.5 text-sm font-medium text-[var(--control-text)] transition hover:bg-[var(--control-hover)] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Add user
+                {addUserLoading ? "Adding..." : "Add user"}
               </button>
             </div>
           </div>
