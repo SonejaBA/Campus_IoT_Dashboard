@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from collections import defaultdict
 from overserviced import find_clearings
 from pydantic import BaseModel
@@ -6,13 +7,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from supabase import create_client, Client
 from dotenv import load_dotenv
 from datetime import datetime, timedelta, timezone
+from typing import List
 import os
 import resend
 from html import escape
+
 load_dotenv()
+security = HTTPBearer()
 
 SUPABASE_CLIENT = os.getenv("SUPABASE_CLIENT")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
+
 
 RESEND_API_KEY = os.getenv("RESEND_API_KEY")
 RESEND_FROM_EMAIL = os.getenv(
@@ -29,13 +34,22 @@ supabase: Client = create_client(SUPABASE_CLIENT, SUPABASE_KEY)
 
 app = FastAPI()
 
-origins = [
+default_origins = [
     "http://localhost:5173",    # Standard Vite React port
     "http://127.0.0.1:5500",    # VS Code Live Server
     "http://127.0.0.1:5173",
     "http://localhost:5174",
-    "http://10.0.0.73:5173"
+    "http://10.0.0.73:5173",
+    "http://localhost:4173",
 ]
+
+env_origins = os.getenv("ALLOWED_ORIGINS")
+
+origins = (
+    [origin.strip() for origin in env_origins.split(",") if origin.strip()]
+    if env_origins
+    else default_origins
+)
 
 #allows frontend to connect to server
 app.add_middleware(
@@ -47,8 +61,32 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+def require_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    token = credentials.credentials
+    try:
+        user_response = supabase.auth.get_user(token)
+        if not user_response.user:
+            raise HTTPException(status_code=401, detail="Invalid or expired token.")
+        return user_response.user
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+def require_admin(user=Depends(require_user)):
+    profile = (
+        supabase.table("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybe_single()
+        .execute()
+    )
+    if not profile.data or profile.data.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required.")
+    return user
+
 @app.get("/")
-def reed_root():
+def read_root():
     return {"message" : "FastAPI is running! (json)"}
 
 class BinCreate(BaseModel):
@@ -64,11 +102,6 @@ class BinUpdate(BaseModel):
     location: str
     zone: str | None = None
 
-class BinUpdate(BaseModel):
-    lat: float
-    long: float
-    location: str
-    zone: str | None = None
 DAILY_SUMMARY_FILL_THRESHOLD = 80
 DAILY_SUMMARY_BATTERY_THRESHOLD = 20
 
@@ -275,11 +308,19 @@ def send_daily_maintenance_summary_email():
         )
 
 
+
+
 class BinDeactivationUpdate(BaseModel):
     is_deactivated: bool
 
+class UserCreate(BaseModel):
+    email: str
+    password: str
+    display_name: str
+    role: str = "viewer"
 
-@app.post("/api/bins")
+
+@app.post("/api/bins", dependencies=[Depends(require_admin)])
 def create_bin(bin_data: BinCreate):
     try:
         response = (
@@ -306,7 +347,7 @@ def create_bin(bin_data: BinCreate):
             status_code=400,
             detail=str(error),
         )
-@app.patch("/api/bins/{bin_id}")
+@app.patch("/api/bins/{bin_id}", dependencies=[Depends(require_admin)])
 def update_bin(bin_id: int, bin_data: BinUpdate):
     try:
         response = (
@@ -338,7 +379,7 @@ def update_bin(bin_id: int, bin_data: BinUpdate):
             detail=str(error),
         )
 
-@app.patch("/api/bins/{bin_id}/deactivation")
+@app.patch("/api/bins/{bin_id}/deactivation" , dependencies=[Depends(require_admin)])
 def set_bin_deactivation(
     bin_id: int,
     deactivation: BinDeactivationUpdate,
@@ -372,7 +413,7 @@ def set_bin_deactivation(
 
 
 
-@app.delete("/api/bins/{bin_id}")
+@app.delete("/api/bins/{bin_id}", dependencies=[Depends(require_admin)])
 def delete_bin(bin_id: int):
     try:
         response = (
@@ -405,7 +446,7 @@ def delete_bin(bin_id: int):
 
 
 
-@app.get("/api/bins")
+@app.get("/api/bins", dependencies=[Depends(require_user)])
 def get_bins():
     # Go to the 'bins' table, select all columns (*), and execute the query
     response = supabase.table("bins").select("*").order("id").execute()
@@ -421,7 +462,7 @@ TIME_RANGES = {
 }
 
 
-@app.get("/api/analytics/{bin_id}")
+@app.get("/api/analytics/{bin_id}", dependencies=[Depends(require_user)])
 def get_bin_logs(bin_id: int, time_range: str = "7d"):
 
     timeDelta = TIME_RANGES.get(time_range) #this variable is used to translate the time the client requests
@@ -502,7 +543,7 @@ def analyze_sensor_maintenance(bin_id: int):
     }
 
 
-@app.get("/api/maintenance/{bin_id}")
+@app.get("/api/maintenance/{bin_id}", dependencies=[Depends(require_admin)])
 def get_maintenance_status(bin_id: int):
     try:
         return analyze_sensor_maintenance(bin_id)
@@ -597,7 +638,7 @@ def analyze_all_sensor_maintenance(bin_ids):
     return results
 
 
-@app.get("/api/maintenance")
+@app.get("/api/maintenance", dependencies=[Depends(require_admin)])
 def get_all_maintenance_status(bin_ids: str = ""):
     try:
         if bin_ids.strip():
@@ -624,7 +665,7 @@ def get_all_maintenance_status(bin_ids: str = ""):
             detail=str(error),
         )
 
-@app.get("/api/health")
+@app.get("/api/health", dependencies=[Depends(require_user)])
 def health_check():
     try:
         supabase.table("bins").select("id").limit(1).execute()
@@ -643,7 +684,7 @@ def health_check():
 
 
 # Export telemetry data
-@app.get("/api/export/telemetry")
+@app.get("/api/export/telemetry", dependencies=[Depends(require_admin)])
 def export_telemetry(bin_id: int | None = None):
     # This function will return the full telemetry history for the CSV report.
     # Giving the function a bin_id will allow us to view history of a specific bin.
@@ -680,7 +721,7 @@ def export_telemetry(bin_id: int | None = None):
     return rows
     
 # ticket 44 Reset Endpoint
-@app.post("/api/bins/{bin_id}/reset")
+@app.post("/api/bins/{bin_id}/reset", dependencies=[Depends(require_admin)])
 async def reset_bin_status(bin_id: int):
     try:
         last_log = (
@@ -714,7 +755,7 @@ async def reset_bin_status(bin_id: int):
         print(f"Error resetting bin: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/api/overserviced")
+@app.get("/api/overserviced", dependencies=[Depends(require_admin)])
 def get_overserviced_bins(
     days: int = Query(7, ge=1, le=30),               # how far back to look
     min_drop: int = Query(20, ge=1, le=100),         # smallest drop that counts as a pickup
@@ -774,3 +815,53 @@ def get_overserviced_bins(
         },
         "bins": flagged,
     }
+
+
+@app.post("/api/users", dependencies=[Depends(require_admin)])
+def create_user(user_data: UserCreate):
+    try:
+        # Create the user in Supabase Auth
+        # Requires the user to have atleast 6 characters in their password, otherwise it will throw an error.
+        new_user = supabase.auth.admin.create_user({
+            "email": user_data.email,
+            "password": user_data.password,
+            "email_confirm": True
+        })
+
+        # The trigger will auto-create the public.profiles row.
+        # We immediately update it with their real name and assigned role.
+        supabase.table("profiles").update({
+            "display_name": user_data.display_name,
+            "role": user_data.role,
+            "requested_access": False
+        }).eq("id", new_user.user.id).execute()
+
+        return {"status": "success", "user_id": new_user.user.id}
+    except Exception as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+@app.delete("/api/users/{target_user_id}", dependencies=[Depends(require_admin)])
+def delete_user(target_user_id: str, current_user=Depends(require_admin)):
+    # Prevent the active admin from accidentally deleting themselves
+    if current_user.id == target_user_id:
+        raise HTTPException(status_code=400, detail="You cannot delete your own active account.")
+
+    try:
+        # Deleting from Auth automatically cascades and deletes the public.profiles row
+        supabase.auth.admin.delete_user(target_user_id)
+        return {"status": "success"}
+    except Exception as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+@app.post("/api/bins/batch", dependencies=[Depends(require_admin)])
+def create_bins_batch(bins_data: List[BinCreate]):
+    try:
+        # Convert Pydantic models to a list of dictionaries
+        new_bins = [bin.model_dump(exclude_unset=True) for bin in bins_data]
+
+        # Supabase handles bulk inserts automatically when passed a list
+        response = supabase.table("bins").insert(new_bins).execute()
+
+        return {"status": "success", "inserted": len(response.data)}
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error))
