@@ -39,19 +39,17 @@ SEND_TO_API = True
 # ---------------------------------
 
 async def find_dragino():
-    print("Searching for Dragino DDS04...")
+    print("Searching for Dragino DDS04 (press the button on the Dragino now)...")
 
-    for attempt in range(3):
-        devices = await BleakScanner.discover(timeout=15)
+    device = await BleakScanner.find_device_by_filter(
+        lambda d, ad: bool(d.name and DRAGINO_ID.lower() in d.name.lower()),
+        timeout=30.0
+    )
 
-        for device in devices:
-            if device.name and DRAGINO_ID.lower() in device.name.lower():
-                print(f"Found Dragino: {device.name}")
-                return device
+    if device:
+        print(f"Found Dragino: {device.name} ({device.address})")
 
-        print(f"Scan {attempt + 1}: Not found")
-
-    return None
+    return device
 
 
 # ---------------------------------
@@ -134,7 +132,8 @@ def send_to_api(distance):
 # ---------------------------------
 
 async def main():
-
+    pin = getpass.getpass("Enter Dragino AT PIN: ")
+    
     device = await find_dragino()
 
     if device is None:
@@ -142,7 +141,7 @@ async def main():
         print("Activate Bluetooth and disconnect DeviceTool.")
         return
 
-    pin = getpass.getpass("Enter Dragino AT PIN: ")
+    
 
     print("Connecting to Dragino...")
 
