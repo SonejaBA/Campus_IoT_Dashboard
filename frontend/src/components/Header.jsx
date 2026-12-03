@@ -74,7 +74,6 @@ function NotificationDot({ numOfNotifications }) {
   if (!numOfNotifications || numOfNotifications <= 0) return null;
 
   return (
-    
     <span
       className="
         absolute
@@ -239,10 +238,14 @@ function Header({ bins }) {
   return (
     <div
       className={`
+    sticky
+    top-0
+    shrink-0
     bg-[var(--bg-header)] 
     text-[var(--text-primary)]
-    p-4 
-    h-14 
+    px-4
+    pt-[env(safe-area-inset-top)]
+    h-[calc(3.5rem+env(safe-area-inset-top))]
     items-center 
     ${settings.enabledGreeting ? "justify-between md:justify-between" : "justify-between md:justify-end"}
     flex 
@@ -268,7 +271,6 @@ function Header({ bins }) {
 
       <div className="gap-2 items-center flex ">
         <div className="relative top-1 " ref={dropdownRef}>
-
           {/* Notification Bell + dropdown */}
           <button
             type="button"
@@ -296,7 +298,6 @@ function Header({ bins }) {
 
           {isOpen && (
             <div
-  
               className="
                 absolute
                 right-0
@@ -318,16 +319,16 @@ function Header({ bins }) {
                 [border:var(--border-card)]
               "
             >
-            <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-              Notifications
-            </p>
+              <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                Notifications
+              </p>
 
-            {attentionBins.map((bin) => (
-              <button
-                type="button"
-                key={bin.id}
-                onClick={() => handleNotificationClick(bin.id)}
-                className="
+              {attentionBins.map((bin) => (
+                <button
+                  type="button"
+                  key={bin.id}
+                  onClick={() => handleNotificationClick(bin.id)}
+                  className="
                   group
                   flex
                   w-full
@@ -343,32 +344,32 @@ function Header({ bins }) {
                   focus-visible:ring-2
                   focus-visible:ring-emerald-400
                 "
-              >
-              <span className="rounded-full bg-red-500/15 p-2">
-                <Trash
-                  size={16}
-                  className="text-[var(--status-critical)]"
-                  aria-hidden="true"
-                />
-              </span>
+                >
+                  <span className="rounded-full bg-red-500/15 p-2">
+                    <Trash
+                      size={16}
+                      className="text-[var(--status-critical)]"
+                      aria-hidden="true"
+                    />
+                  </span>
 
-              <span className="flex flex-col">
-                <span className="font-medium text-[var(--text-primary)]">
-                  Bin {bin.id} needs attention
-                </span>
-                <span className="text-xs">
-                  Fill level: {bin.fill_level}%
-                </span>
-              </span>
-            </button>
-            ))}
+                  <span className="flex flex-col">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Bin {bin.id} needs attention
+                    </span>
+                    <span className="text-xs">
+                      Fill level: {bin.fill_level}%
+                    </span>
+                  </span>
+                </button>
+              ))}
 
-            {lowBatteryBins.map((bin) => (
-              <button
-                type="button"
-                key={`${bin.id}-battery`}
-                onClick={() => handleNotificationClick(bin.id)}
-                className="
+              {lowBatteryBins.map((bin) => (
+                <button
+                  type="button"
+                  key={`${bin.id}-battery`}
+                  onClick={() => handleNotificationClick(bin.id)}
+                  className="
                   group
                   flex
                   w-full
@@ -384,24 +385,24 @@ function Header({ bins }) {
                   focus-visible:ring-2
                   focus-visible:ring-amber-400
                 "
-              >
-                <span className="rounded-full bg-amber-500/15 p-2">
-                  <BatteryLow
-                    size={16}
-                    className="text-[var(--status-warning)]"
-                    aria-hidden="true"
-                  />
-                </span>
+                >
+                  <span className="rounded-full bg-amber-500/15 p-2">
+                    <BatteryLow
+                      size={16}
+                      className="text-[var(--status-warning)]"
+                      aria-hidden="true"
+                    />
+                  </span>
 
-                <span className="flex flex-col">
-                  <span className="font-medium text-[var(--text-primary)]">
-                    Low battery: Bin {bin.id}
+                  <span className="flex flex-col">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Low battery: Bin {bin.id}
+                    </span>
+                    <span className="text-xs">
+                      Battery level: {bin.battery_level}%
+                    </span>
                   </span>
-                  <span className="text-xs">
-                    Battery level: {bin.battery_level}%
-                  </span>
-                </span>
-              </button>
+                </button>
               ))}
 
               {!notificationCount && (
