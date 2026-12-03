@@ -716,7 +716,7 @@ def receive_telemetry(data: TelemetryCreate):
             if sensor_id != TEST_SENSOR_ID:
                 raise HTTPException(
                     status_code=400,
-                    detail="Sensor is not assigned to test mode"
+                    detail="Sensor is not assigned to test mode " + sensor_id
                 )
 
             # Retrieve test assignments from .env

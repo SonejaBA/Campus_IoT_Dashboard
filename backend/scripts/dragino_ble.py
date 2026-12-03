@@ -13,8 +13,7 @@ DRAGINO_ID = "A84041131F5DD3A8"
 
 NOTIFY_UUID = "0000ffe1-0000-1000-8000-00805f9b34fb"
 WRITE_UUID = "0000ffe1-0000-1000-8000-00805f9b34fb"
-
-API_URL = "http://localhost:8000/api/telemetry"
+API_URL = "http://127.0.0.1:8000/api/telemetry"
 
 BIN_ID = 128
 SENSOR_ID = 2
@@ -124,6 +123,8 @@ def send_to_api(distance):
 
     except requests.RequestException as error:
         print("FastAPI error:", error)
+        if error.response is not None:
+            print("FastAPI detail:", error.response.text)
         return None
 
 
