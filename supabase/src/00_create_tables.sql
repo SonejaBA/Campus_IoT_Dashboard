@@ -5,7 +5,20 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     role TEXT NOT NULL DEFAULT 'viewer',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     display_name TEXT,
-    requested_access BOOLEAN NOT NULL DEFAULT FALSE
+    requested_access BOOLEAN NOT NULL DEFAULT FALSE,
+    settings JSONB NOT NULL DEFAULT '{
+      "fillWarning": 50,
+      "fillCritical": 80,
+      "batteryWarning": 20,
+      "emailNotifications": false,
+      "browserNotifications": false,
+      "theme": "dark",
+      "selectedZone": "all",
+      "enabledGreeting": false,
+      "enabledMarkEmpty": false,
+      "enabledWasteStreamFilter": false,
+      "enabledLocationSearch": false
+    }'::jsonb
 );
 
 -- 2. Bins Table (Current Bin State)
@@ -17,9 +30,9 @@ CREATE TABLE IF NOT EXISTS public.bins (
     time TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     battery_level SMALLINT NOT NULL DEFAULT 100,
     location TEXT,
-    compost INT,
-    recycle INT,
-    landfill INT,
+    compost INT DEFAULT 0,
+    recycle INT DEFAULT 0,
+    landfill INT DEFAULT 0,
     zone TEXT,
     is_deactivated BOOLEAN DEFAULT FALSE
 );
@@ -34,5 +47,5 @@ CREATE TABLE IF NOT EXISTS public.telemetry_logs (
     compost INT,
     recycle INT,
     landfill INT,
-    is_manual BOOLEAN
+    is_manual BOOLEAN DEFAULT FALSE
 );
