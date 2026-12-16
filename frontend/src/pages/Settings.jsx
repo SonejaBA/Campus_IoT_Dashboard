@@ -22,6 +22,7 @@ import DisplayNameSelector from "../components/DisplayNameSelector.jsx";
 import EnableGreeting from "../components/EnableGreeting.jsx";
 import EnableMarkEmpty from "../components/EnableMarkEmpty.jsx";
 import FilterStream from "../components/FilterStream.jsx";
+import EnableLocationSearch from "../components/EnableLocationSearch.jsx";
 
 function StatusSummaryRow({ label, value, color }) {
   return (
@@ -178,7 +179,7 @@ function Settings() {
 
   return (
     <main className="min-h-full flex-1 overflow-auto px-5 py-8 text-[var(--text-primary)] sm:px-8 lg:px-10">
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-7xl">
         <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
@@ -188,8 +189,7 @@ function Settings() {
               Settings
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-[var(--text-secondary)]">
-              Manage dashboard behavior, alerts, and personalization. Most
-              preferences are saved on this device only.
+              Manage dashboard behavior, alerts, and personalization. Preferences sync automatically to your account.
             </p>
           </div>
 
@@ -365,13 +365,14 @@ function Settings() {
 
             <ZoneSelector />
             <FilterStream />
+            <EnableLocationSearch/>
           </SettingsSection>
 
           <SettingsSection
             id="settings-notifications"
             icon={Bell}
             title="Notification Preferences"
-            description="Choose how you want to receive bin alerts on this device."
+            description="Choose how you want to receive bin alerts."
           >
             <ToggleRow
               title="Email Notifications"

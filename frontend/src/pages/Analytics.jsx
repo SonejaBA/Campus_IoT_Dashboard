@@ -57,8 +57,9 @@ function Analytics({ bins }) {
 
   return (
     //flex 1 since its going to be under a flex parent
-    <div className="flex-1 text-[var(--text-primary)] p-10 flex flex-col gap-4">
-      <h1 className="mb-3 hidden md:block">
+    <div className="w-full px-5 py-8 text-[var(--text-primary)] sm:px-8 lg:px-10">
+     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
+      <div className="mb-3 hidden md:block">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
             Operations Control Center
@@ -72,7 +73,7 @@ function Analytics({ bins }) {
             View bin history, campus-wide metrics, and export bin data.
           </p>
         </div>
-      </h1>
+      </div>
 
       <div className="grid grid-cols-2 grid-rows-2 lg:grid-cols-4 md:grid-rows-1 gap-8 items-center mb-3">
         <div>
@@ -126,7 +127,7 @@ function Analytics({ bins }) {
           />
         </div>
 
-        <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        <div className="mt-4 mb-2 grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
           {/* Historical Bin Data */}
           <div>
             <h2 className="font-semibold text-lg mb-2 ml-1">
@@ -150,6 +151,8 @@ function Analytics({ bins }) {
       </div>
 
       <OverservicedPanel />
+
+      </div>
     </div>
   );
 }

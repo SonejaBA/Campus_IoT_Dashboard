@@ -80,7 +80,7 @@ export default function AuthProvider({ children }) {
 
   const forgotPassword = async (email) => {
     const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: "http://localhost:5173/update-password",
+      redirectTo: `${window.location.origin}/update-password`,
     });
 
     if (error) throw error;
